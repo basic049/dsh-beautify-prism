@@ -185,7 +185,9 @@
               if (!sid || !models || typeof models.directoryFor !== 'function') return;
               const dir = models.directoryFor(sid);
               const st = dir && dir.store && dir.store.getSnapshot ? dir.store.getSnapshot() : null;
-              if (!st || !st.current || typeof dir.select !== 'function') return;
+              if (!st || !st.current) return;
+              if (typeof dir.setReasoningEffort === 'function') { dir.setReasoningEffort(effortId); return; }
+              if (typeof dir.select !== 'function') return;
               dir.select({
                 provider: st.current.provider,
                 model: st.current.model,
@@ -196,6 +198,133 @@
 
           sctx.effect(() => () => {
             delete window.__dshBeautifyModels;
+          });
+        });
+      } catch (_) {}
+    }
+
+    function registerContextBridge(ctx) {
+      try {
+        if (!ctx || typeof ctx.inject !== 'function') return;
+        ctx.inject(['sessions'], (sctx) => {
+          const sessions = sctx.sessions;
+          const pickNum = (...vals) => {
+            for (const v of vals) {
+              if (typeof v === 'number' && Number.isFinite(v)) return v;
+            }
+            return null;
+          };
+          const activeSessionId = () => {
+            const el = doc.querySelector('[data-conversation-session]');
+            const attr = el && el.getAttribute('data-conversation-session');
+            if (attr) return attr;
+            try {
+              const list = sessions && sessions.list && sessions.list.getSnapshot ? sessions.list.getSnapshot() : null;
+              if (Array.isArray(list) && list.length) return list[0].sessionId || list[0].id || null;
+            } catch (_) {}
+            return null;
+          };
+          const extractFromObj = (obj) => {
+            if (!obj || typeof obj !== 'object') return null;
+            const pressure = obj.contextPressure || obj.pressure || (obj.projections && obj.projections.contextPressure) || null;
+            const breakdown = obj.contextBreakdown || obj.breakdown || (obj.projections && obj.projections.contextBreakdown) || null;
+            const usage = obj.usage || obj.tokenUsage || obj.stats || obj.metrics || null;
+            const used = pickNum(
+              pressure && pressure.usedTokens,
+              pressure && pressure.tokens,
+              pressure && pressure.used,
+              pressure && pressure.currentTokens,
+              breakdown && breakdown.totalTokens,
+              breakdown && breakdown.usedTokens,
+              breakdown && breakdown.total,
+              usage && usage.contextTokens,
+              usage && usage.promptTokens,
+              usage && usage.inputTokens,
+              obj.contextTokens,
+            );
+            const limit = pickNum(
+              pressure && pressure.maxTokens,
+              pressure && pressure.limit,
+              pressure && pressure.contextWindow,
+              pressure && pressure.windowTokens,
+              breakdown && breakdown.maxTokens,
+              breakdown && breakdown.contextWindow,
+              usage && usage.contextWindow,
+              usage && usage.maxTokens,
+              obj.contextWindow,
+              obj.maxContextTokens,
+            );
+            let pct = pickNum(
+              pressure && pressure.percent,
+              pressure && pressure.percentage,
+              pressure && (typeof pressure.ratio === 'number' ? pressure.ratio * 100 : null),
+              pressure && (typeof pressure.utilization === 'number' ? pressure.utilization * 100 : null),
+              breakdown && breakdown.percent,
+              breakdown && (typeof breakdown.ratio === 'number' ? breakdown.ratio * 100 : null),
+            );
+            if (pct !== null && pct > 0 && pct <= 1 && (used === null || (limit !== null && used / limit > 0.02))) {
+              pct = pct * 100;
+            }
+            if (pct === null && used !== null && limit !== null && limit > 0) {
+              pct = (used / limit) * 100;
+            }
+            const totalTokens = pickNum(
+              usage && usage.totalTokens,
+              usage && usage.billedTokens,
+              obj.totalTokens,
+              used,
+            );
+            const cacheHit = pickNum(
+              usage && usage.cacheHitRate,
+              usage && usage.cacheHitPercent,
+              obj.cacheHitRate,
+            );
+            const tps = pickNum(
+              usage && usage.tokensPerSecond,
+              usage && usage.tps,
+              obj.tokensPerSecond,
+              obj.tps,
+            );
+            const turns = pickNum(obj.turnCount, obj.turns, usage && usage.turns);
+            const steps = pickNum(obj.stepCount, obj.steps, usage && usage.steps);
+            if (pct === null && used === null && totalTokens === null && tps === null && turns === null) return null;
+            return { used, limit, pct, totalTokens, cacheHit, tps, turns, steps };
+          };
+          window.__dshBeautifyContext = {
+            snapshot() {
+              try {
+                const sid = activeSessionId();
+                if (!sid || !sessions) return null;
+                const candidates = [];
+                const snap = typeof sessions.getSnapshot === 'function' ? sessions.getSnapshot() : null;
+                if (snap && snap.byId && snap.byId[sid]) candidates.push(snap.byId[sid]);
+                if (sessions.byId && sessions.byId[sid]) candidates.push(sessions.byId[sid]);
+                for (const fnName of ['sessionFor', 'get', 'getSession', 'conversationFor']) {
+                  if (typeof sessions[fnName] === 'function') {
+                    const s = sessions[fnName](sid);
+                    if (s) {
+                      candidates.push(s);
+                      if (s.store && typeof s.store.getSnapshot === 'function') candidates.push(s.store.getSnapshot());
+                      if (typeof s.getSnapshot === 'function') candidates.push(s.getSnapshot());
+                    }
+                  }
+                }
+                for (const c of candidates) {
+                  const res = extractFromObj(c);
+                  if (res) return res;
+                }
+              } catch (_) {}
+              return null;
+            },
+          };
+          const notify = () => window.dispatchEvent(new CustomEvent(NS + ':context-update'));
+          let unsub = null;
+          if (sessions && typeof sessions.subscribe === 'function') {
+            try { unsub = sessions.subscribe(notify); } catch (_) {}
+          }
+          sctx.effect(() => () => {
+            if (typeof unsub === 'function') unsub();
+            delete window.__dshBeautifyContext;
           });
         });
       } catch (_) {}
@@ -522,6 +651,7 @@
       registerBeautifyPanel(ctx);
       registerGeneralSettingsTakeover(ctx);
       registerModelBridge(ctx);
+      registerContextBridge(ctx);
       registerSidebarBridge(ctx);
       registerWorkspaceFilesBridge(ctx);
       registerHostSettingsBridge(ctx);

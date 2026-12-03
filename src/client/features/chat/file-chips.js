@@ -283,7 +283,9 @@
             '  outline: 2px solid var(--b-accent, #4f8dff);',
             '  outline-offset: 1px;',
             '}',
-            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] [class*="_linkIcon_"] {',
+            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] [class*="_linkIcon_"],',
+            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] [data-beauty-host-icon="1"],',
+            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] > svg:not([data-beautify-owned]) {',
             '  display: none !important;',
             '}',
             'html[data-beautify-file-chips="1"] button[class*="hKdVjq_fileLink"][data-beauty-file-chip="1"] {',
@@ -361,7 +363,22 @@
         const applyChip = (el) => {
           if (!el || !el.isConnected) return;
           const rawPath = el.getAttribute('title') || el.textContent || '';
-          const meta = iconForPath(rawPath);
+          const isFolderHint =
+            el.getAttribute('data-kind') === 'folder' ||
+            el.getAttribute('data-type') === 'directory' ||
+            /folder|dir/i.test(String(el.className || '')) ||
+            Array.from(el.querySelectorAll('svg')).some(
+              (s) => !s.closest('.beauty-ftype-ic') && /folder/i.test(String(s.getAttribute('class') || '') + ' ' + String(s.getAttribute('data-icon') || '')),
+            );
+          const meta = isFolderHint ? { key: 'folder', ...ICONS.folder } : iconForPath(rawPath);
+          /* Hide any native leading icon inside the chip so two icons never appear side-by-side. */
+          for (const child of Array.from(el.children)) {
+            if (child.classList && child.classList.contains('beauty-ftype-ic')) continue;
+            if (child.tagName === 'BUTTON' || (child.querySelector && child.querySelector('button'))) continue;
+            const hasSvg = child.tagName === 'svg' || child.tagName === 'SVG' || !!(child.querySelector && child.querySelector('svg'));
+            const txt = (child.textContent || '').trim();
+            if (hasSvg && !txt) child.setAttribute('data-beauty-host-icon', '1');
+          }
           if (el.getAttribute('data-beauty-file-key') === meta.key && el.querySelector(':scope > .beauty-ftype-ic')) {
             return;
           }
@@ -476,6 +493,9 @@
           pendingRefs.clear();
           iconTemplateCache.clear();
           for (const el of doc.querySelectorAll('.beauty-ftype-ic')) el.remove();
+          for (const el of doc.querySelectorAll('[data-beauty-host-icon]')) {
+            el.removeAttribute('data-beauty-host-icon');
+          }
           for (const el of doc.querySelectorAll('[data-beauty-file-chip]')) {
             el.removeAttribute('data-beauty-file-chip');
             el.removeAttribute('data-beauty-file-key');

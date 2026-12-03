@@ -84,7 +84,7 @@ html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspo
   transform: none !important;
   scale: 1 !important;
   translate: none !important;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease !important;
+  transition: background-color var(--b-dur-fade, 155ms) ease, border-color var(--b-dur-fade, 155ms) ease, color var(--b-dur-fade, 155ms) ease, transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1) !important;
 }
 html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"],
 html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"],
@@ -139,11 +139,10 @@ html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*=
 html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"][aria-expanded="true"] {
   background-color: color-mix(in srgb, #ffffff 8.5%, var(--dsw-alias-bg-layer-2, #1b1e24)) !important;
 }
-html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"]:active,
-html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"]:active,
-html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"]:active {
-  transform: none !important;
-  scale: 1 !important;
+html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"]:active:not(:disabled),
+html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"]:active:not(:disabled),
+html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"]:active:not(:disabled) {
+  transform: scale(0.955) !important;
 }
 html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"]:focus-visible,
 html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"]:focus-visible,

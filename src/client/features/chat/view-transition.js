@@ -168,26 +168,30 @@
             if (tabsWrap) syncTabInk(tabsWrap, true);
             if (durs && viewArea) {
               requestAnimationFrame(() => {
-                if (viewArea.isConnected) {
-                  animateEl(
-                    viewArea,
-                    [
-                      { opacity: 0, transform: 'translate3d(0, 5px, 0)' },
-                      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    durs.sessionDur,
-                  );
-                }
-                if (titleCluster && titleCluster.isConnected) {
-                  animateEl(
-                    titleCluster,
-                    [
-                      { opacity: 0, transform: 'translate3d(0, 3px, 0)' },
-                      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    Math.round(durs.sessionDur * 0.85),
-                  );
-                }
+                requestAnimationFrame(() => {
+                  if (viewArea.isConnected) {
+                    /* Pure opacity crossfade on the heavy viewArea avoids rasterizing the entire
+                       conversation subtree with a transform layer during React commit. */
+                    animateEl(
+                      viewArea,
+                      [
+                        { opacity: 0.01 },
+                        { opacity: 1 },
+                      ],
+                      Math.round(durs.sessionDur * 0.85),
+                    );
+                  }
+                  if (titleCluster && titleCluster.isConnected) {
+                    animateEl(
+                      titleCluster,
+                      [
+                        { opacity: 0, transform: 'translate3d(0, 3px, 0)' },
+                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                      ],
+                      Math.round(durs.sessionDur * 0.85),
+                    );
+                  }
+                });
               });
             }
             return;

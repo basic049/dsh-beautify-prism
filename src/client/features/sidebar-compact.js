@@ -16,7 +16,7 @@
             'html[data-beautify-sidebar-compact="1"] [class*="GAkraW_sessionOverflowButton"] {',
             '  position: relative;',
             '  border-radius: 6px;',
-            '  transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms ease, box-shadow 180ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  transition: background-color var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1), color var(--b-dur-fade, 155ms) ease, transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
             'html[data-beautify-sidebar-compact="1"] [class*="wnFoaW_projectRow"]:active,',
             'html[data-beautify-sidebar-compact="1"] [class*="wnFoaW_sessionRow"]:active,',

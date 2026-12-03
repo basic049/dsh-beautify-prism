@@ -39,6 +39,10 @@
             'html[data-beautify-perf="1"][data-beauty-switching="1"] .beauty-prism-sheen {',
             '  opacity: 0 !important;',
             '}',
+            'html[data-beautify-perf="1"][data-beauty-switching="1"] [data-composer-card] {',
+            '  -webkit-backdrop-filter: none !important;',
+            '  backdrop-filter: none !important;',
+            '}',
           ].join('\n'),
           'beauty-perf-boost-style',
         );

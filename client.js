@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.12.0';
+    const VERSION = '0.12.1';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -103,10 +103,10 @@ window.__ModuleLoader__.load({
 
 /* core/tokens.js — motion & palette design tokens */
     const MOTION_LEVELS = {
-      off: { slide: 1, fade: 1, glow: 0 },
-      subtle: { slide: 90, fade: 110, glow: 0.35 },
-      balanced: { slide: 145, fade: 140, glow: 0.6 },
-      ultra: { slide: 215, fade: 200, glow: 1 },
+      off: { slide: 1, fade: 1, pop: 1, press: 1, drawer: 1, glow: 0, travel: 0 },
+      subtle: { slide: 85, fade: 95, pop: 145, press: 90, drawer: 160, glow: 0.3, travel: 0.5 },
+      balanced: { slide: 145, fade: 155, pop: 235, press: 125, drawer: 245, glow: 0.65, travel: 1 },
+      ultra: { slide: 230, fade: 240, pop: 330, press: 165, drawer: 350, glow: 1, travel: 1.45 },
     };
 
     const PALETTES = {
@@ -164,10 +164,19 @@ window.__ModuleLoader__.load({
       const reduced = prefersReducedMotion() || level === 'off';
       const slide = reduced ? 1 : m.slide;
       const fade = reduced ? 1 : m.fade;
+      const pop = reduced ? 1 : m.pop;
+      const press = reduced ? 1 : m.press;
+      const drawer = reduced ? 1 : m.drawer;
+      const travel = reduced ? 0 : m.travel;
 
       root.style.setProperty('--b-dur-slide', slide + 'ms');
       root.style.setProperty('--b-dur-fade', fade + 'ms');
-      root.style.setProperty('--b-dur-quick', Math.round(fade * 0.7) + 'ms');
+      root.style.setProperty('--b-dur-quick', Math.max(1, Math.round(fade * 0.7)) + 'ms');
+      root.style.setProperty('--b-dur-pop', pop + 'ms');
+      root.style.setProperty('--b-dur-pop-exit', Math.max(1, Math.round(pop * 0.7)) + 'ms');
+      root.style.setProperty('--b-dur-press', press + 'ms');
+      root.style.setProperty('--b-dur-drawer', drawer + 'ms');
+      root.style.setProperty('--b-travel', String(travel));
       root.style.setProperty('--b-glow', String(reduced ? 0 : m.glow));
       root.style.setProperty('--b-ease', 'cubic-bezier(.22,.61,.36,1)');
       root.style.setProperty('--b-ease-out', 'cubic-bezier(.16,1,.3,1)');
@@ -425,29 +434,30 @@ window.__ModuleLoader__.load({
             '  color: var(--dsw-alias-label-tertiary, #64748b);',
             '}',
             '.beauty-sw {',
-            '  position: relative; width: 36px; height: 20px; border-radius: 999px; border: 0; padding: 0;',
+            '  position: relative; width: 38px; height: 22px; border-radius: 9999px; corner-shape: round !important; border: 0; padding: 0;',
             '  cursor: pointer; flex: none;',
             '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);',
-            '  transition: background-color 160ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  transition: background-color var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1), transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
+            '.beauty-sw:active { transform: scale(0.95); }',
             '.beauty-sw::after {',
-            "  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;",
-            '  border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);',
-            '  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);',
+            "  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;",
+            '  border-radius: 50%; corner-shape: round !important; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);',
+            '  transition: transform var(--b-dur-slide, 145ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
             '.beauty-sw[data-on="1"] { background: var(--b-accent, #4f8dff); }',
             '.beauty-sw[data-on="1"]::after { transform: translate3d(16px, 0, 0); }',
             '.beauty-slide { display: flex; align-items: center; gap: 12px; width: 216px; flex: none; }',
             '.beauty-slide input[type="range"] {',
-            '  -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 999px;',
+            '  -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 9999px; corner-shape: round !important;',
             '  background: linear-gradient(90deg, var(--b-accent, #4f8dff) var(--pct, 0%), color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent) var(--pct, 0%));',
             '  outline: none; cursor: pointer;',
             '}',
             '.beauty-slide input[type="range"]::-webkit-slider-thumb {',
-            '  -webkit-appearance: none; appearance: none; width: 14px; height: 14px;',
-            '  border-radius: 50%; background: #ffffff; border: 2px solid var(--b-accent, #4f8dff);',
+            '  -webkit-appearance: none; appearance: none; width: 16px; height: 16px;',
+            '  border-radius: 50%; corner-shape: round !important; background: #ffffff; border: 2px solid var(--b-accent, #4f8dff);',
             '  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);',
-            '  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  transition: transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
             '.beauty-slide input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }',
             '.beauty-slide-val {',
@@ -1658,6 +1668,7 @@ window.__ModuleLoader__.load({
     /* Last placed point, used to tell a typing glide from a jump (paste, click, restore). */
     let lastShot = null;
     let lastInsertAt = 0;
+    let lastDeleteAt = 0;
     let compAnchor = null;
         let blinkTimer = 0;
         let composing = false;
@@ -1871,6 +1882,7 @@ window.__ModuleLoader__.load({
               host,
               composing,
               recentInsert: !composing && now() - lastInsertAt < 180,
+              recentDelete: !composing && now() - lastDeleteAt < 180,
             },
           }));
 
@@ -1994,7 +2006,9 @@ window.__ModuleLoader__.load({
         bind(doc, 'selectionchange', schedule, capture);
         bind(doc, 'input', (e) => {
           const it = e && e.inputType ? e.inputType : '';
-          if (!composing && (!it || it === 'insertText' || it === 'insertCompositionText' || it === 'insertFromComposition')) {
+          if (!composing && it && it.startsWith('delete')) {
+            lastDeleteAt = now();
+          } else if (!composing && (!it || it === 'insertText' || it === 'insertCompositionText' || it === 'insertFromComposition')) {
             lastInsertAt = now();
           }
           onKey();
@@ -2131,10 +2145,10 @@ window.__ModuleLoader__.load({
      * above so it never measures the DOM a second time.
      */
 
-/* features/caret/smooth-text.js — GPU feathered ink curtain for smooth typing text reveal */
+/* features/caret/smooth-text.js — GPU feathered ink curtain for smooth typing & deletion */
     const smoothText = {
       id: 'smooth-text',
-      title: '平滑文本输入',
+      title: '平滑文本输入与删除',
       defaultOn: true,
       setup(env) {
         const doc = env.doc;
@@ -2148,6 +2162,10 @@ window.__ModuleLoader__.load({
             '  z-index: 1;',
             '  transform-origin: right center;',
             '  will-change: transform, opacity;',
+            '}',
+            '.beauty-type-veil[data-dir="del"] {',
+            '  transform-origin: left center;',
+            '  border-radius: 3px;',
             '}',
           ].join('\n'),
           'beauty-smooth-text-style',
@@ -2211,60 +2229,119 @@ window.__ModuleLoader__.load({
         env.on(window, NS + ':caret', (e) => {
           if (prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
           const d = e.detail || {};
-          if (!d.visible || !d.recentInsert || d.composing || !d.layer || !d.host) return;
+          if (!d.visible || d.composing || !d.layer || !d.host) return;
           if (d.prevPx === null || d.prevPx === undefined || d.prevPy === null || d.prevPy === undefined) return;
+
+          const isInsert = !!d.recentInsert;
+          const isDelete = !!d.recentDelete;
+          if (!isInsert && !isDelete) return;
 
           const dx = d.px - d.prevPx;
           const dy = Math.abs(d.py - d.prevPy);
           const h = d.h || 18;
-          if (dx < 2 || dx > 320 || dy > Math.max(6, h * 0.45)) return;
+          if (dy > Math.max(6, h * 0.45)) return;
 
           const rawSlide = getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-slide');
           const slideDur = parseFloat(rawSlide) || 145;
-          const dur = Math.min(185, Math.max(95, Math.round(slideDur * 0.95)));
-          const bg = resolveSurfaceBg(d.host);
 
-          while (activeVeils.length >= 6) {
-            const oldest = activeVeils.shift();
-            if (oldest) oldest.cleanup();
+          if (isInsert && dx >= 1.5 && dx <= 340) {
+            const dur = Math.min(240, Math.max(85, Math.round(slideDur * 1.05)));
+            const bg = resolveSurfaceBg(d.host);
+
+            while (activeVeils.length >= 8) {
+              const oldest = activeVeils.shift();
+              if (oldest) oldest.cleanup();
+            }
+
+            const veil = doc.createElement('div');
+            veil.className = 'beauty-type-veil';
+            veil.setAttribute('data-beautify-owned', '');
+            veil.setAttribute('aria-hidden', 'true');
+            veil.style.left = (d.prevPx - 1) + 'px';
+            veil.style.top = (d.py - 2) + 'px';
+            veil.style.width = (dx + 4) + 'px';
+            veil.style.height = (h + 4) + 'px';
+            veil.style.background = 'linear-gradient(90deg, transparent 0%, ' + bg + ' 38%, ' + bg + ' 100%)';
+
+            d.layer.appendChild(veil);
+
+            let cleaned = false;
+            const entry = {
+              cleanup: () => {
+                if (cleaned) return;
+                cleaned = true;
+                const idx = activeVeils.indexOf(entry);
+                if (idx >= 0) activeVeils.splice(idx, 1);
+                if (veil.parentNode) veil.remove();
+              },
+            };
+            activeVeils.push(entry);
+
+            if (typeof veil.animate === 'function') {
+              const anim = veil.animate(
+                [
+                  { transform: 'scaleX(1)', opacity: 0.92 },
+                  { transform: 'scaleX(0)', opacity: 0 },
+                ],
+                { duration: dur, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' },
+              );
+              anim.onfinish = entry.cleanup;
+              anim.oncancel = entry.cleanup;
+            }
+            setTimeout(entry.cleanup, dur + 80);
+            return;
           }
 
-          const veil = doc.createElement('div');
-          veil.className = 'beauty-type-veil';
-          veil.setAttribute('data-beautify-owned', '');
-          veil.setAttribute('aria-hidden', 'true');
-          veil.style.left = (d.prevPx - 1) + 'px';
-          veil.style.top = (d.py - 2) + 'px';
-          veil.style.width = (dx + 3) + 'px';
-          veil.style.height = (h + 4) + 'px';
-          veil.style.background = 'linear-gradient(90deg, transparent 0%, ' + bg + ' 28%, ' + bg + ' 100%)';
+          if (isDelete && dx <= -1.5 && dx >= -340) {
+            const span = Math.abs(dx);
+            const dur = Math.min(200, Math.max(75, Math.round(slideDur * 0.85)));
+            const isDark = !!(doc.body && doc.body.hasAttribute('data-ds-dark-theme'));
+            const tint = isDark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(15, 23, 42, 0.10)';
 
-          d.layer.appendChild(veil);
+            while (activeVeils.length >= 8) {
+              const oldest = activeVeils.shift();
+              if (oldest) oldest.cleanup();
+            }
 
-          let cleaned = false;
-          const entry = {
-            cleanup: () => {
-              if (cleaned) return;
-              cleaned = true;
-              const idx = activeVeils.indexOf(entry);
-              if (idx >= 0) activeVeils.splice(idx, 1);
-              if (veil.parentNode) veil.remove();
-            },
-          };
-          activeVeils.push(entry);
+            const veil = doc.createElement('div');
+            veil.className = 'beauty-type-veil';
+            veil.setAttribute('data-dir', 'del');
+            veil.setAttribute('data-beautify-owned', '');
+            veil.setAttribute('aria-hidden', 'true');
+            veil.style.left = d.px + 'px';
+            veil.style.top = (d.py + 1) + 'px';
+            veil.style.width = (span + 2) + 'px';
+            veil.style.height = Math.max(12, h - 2) + 'px';
+            veil.style.background =
+              'linear-gradient(90deg, ' + tint + ' 0%, color-mix(in srgb, var(--b-accent, #4f8dff) 16%, ' + tint + ') 55%, transparent 100%)';
 
-          if (typeof veil.animate === 'function') {
-            const anim = veil.animate(
-              [
-                { transform: 'scaleX(1)', opacity: 0.96 },
-                { transform: 'scaleX(0)', opacity: 0 },
-              ],
-              { duration: dur, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)', fill: 'forwards' },
-            );
-            anim.onfinish = entry.cleanup;
-            anim.oncancel = entry.cleanup;
+            d.layer.appendChild(veil);
+
+            let cleaned = false;
+            const entry = {
+              cleanup: () => {
+                if (cleaned) return;
+                cleaned = true;
+                const idx = activeVeils.indexOf(entry);
+                if (idx >= 0) activeVeils.splice(idx, 1);
+                if (veil.parentNode) veil.remove();
+              },
+            };
+            activeVeils.push(entry);
+
+            if (typeof veil.animate === 'function') {
+              const anim = veil.animate(
+                [
+                  { transform: 'scaleX(1)', opacity: 0.72 },
+                  { transform: 'scaleX(0.15)', opacity: 0 },
+                ],
+                { duration: dur, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' },
+              );
+              anim.onfinish = entry.cleanup;
+              anim.oncancel = entry.cleanup;
+            }
+            setTimeout(entry.cleanup, dur + 80);
           }
-          setTimeout(entry.cleanup, dur + 80);
         });
 
         env.dispose(() => {
@@ -2502,9 +2579,9 @@ html[data-beautify-agy] .beauty-stat-pop {
   transform: translate3d(var(--pop-tx, -50%), 6px, 0) scale(0.95);
   transform-origin: var(--pop-origin-x, 50%) 100% !important;
   transition:
-    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    visibility 0s linear 140ms;
+    opacity var(--b-dur-pop-exit, 165ms) cubic-bezier(0.23, 1, 0.32, 1),
+    transform var(--b-dur-pop-exit, 165ms) cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0s linear var(--b-dur-pop-exit, 165ms);
   will-change: transform, opacity;
 }
 html[data-beautify-agy] body[data-ds-dark-theme] .beauty-stat-pop {
@@ -2521,8 +2598,8 @@ html[data-beautify-agy] .beauty-stat-item[data-open='1'] .beauty-stat-pop {
   opacity: 1;
   transform: translate3d(var(--pop-tx, -50%), 0, 0) scale(1);
   transition:
-    opacity 190ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 190ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity var(--b-dur-pop, 235ms) cubic-bezier(0.23, 1, 0.32, 1),
+    transform var(--b-dur-pop, 235ms) cubic-bezier(0.23, 1, 0.32, 1),
     visibility 0s linear 0s;
 }
 @keyframes beauty-stat-sec-in {
@@ -2814,7 +2891,7 @@ html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspo
   transform: none !important;
   scale: 1 !important;
   translate: none !important;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease !important;
+  transition: background-color var(--b-dur-fade, 155ms) ease, border-color var(--b-dur-fade, 155ms) ease, color var(--b-dur-fade, 155ms) ease, transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1) !important;
 }
 html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"],
 html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"],
@@ -2869,11 +2946,10 @@ html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*=
 html[data-beautify-agy] body[data-ds-dark-theme] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"][aria-expanded="true"] {
   background-color: color-mix(in srgb, #ffffff 8.5%, var(--dsw-alias-bg-layer-2, #1b1e24)) !important;
 }
-html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"]:active,
-html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"]:active,
-html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"]:active {
-  transform: none !important;
-  scale: 1 !important;
+html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"]:active:not(:disabled),
+html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"]:active:not(:disabled),
+html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"]:active:not(:disabled) {
+  transform: scale(0.955) !important;
 }
 html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"]:focus-visible,
 html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"]:focus-visible,
@@ -3372,6 +3448,9 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           quotaCache = null;
           fetchQuota(true);
         });
+        env.on(window, NS + ':context-update', () => {
+          syncSoon();
+        });
 
         /* Remembers the trigger and row of the visible composer. While a turn is generating the
            host hides `.tools`, so `findAdd()` stops matching — without this the stat bar froze
@@ -3606,6 +3685,8 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
                 const wasOpen = item.getAttribute('data-open') === '1';
                 closeAllStats(false);
                 if (!wasOpen) {
+                  bar.removeAttribute('data-sig');
+                  syncMetrics();
                   positionStatPop(item);
                   item.setAttribute('data-open', '1');
                   btn.setAttribute('aria-expanded', 'true');
@@ -3621,34 +3702,114 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           if (!seatEl) return row;
           if (bar.parentElement !== row) row.appendChild(bar);
 
-          /* Numbers come from the host pills, mapped by their own text shape. */
+          /* Numbers come from DSH session context projection first (like dsh-context),
+             then fall back to host DOM pills, aria-label/title, and SVG progress rings. */
           let tpsText = '';
           let tokText = '';
           let pctText = '';
           let turnText = '';
           let hitText = '';
-          for (const pill of doc.querySelectorAll('[data-composer-stat]')) {
-            const key = (pill.getAttribute('data-composer-stat') || '').toLowerCase();
-            const raw = (pill.textContent || '').replace(/\s+/g, ' ').trim();
-            if (!raw) continue;
-            const segments = raw.split(/\s*[·•]\s*/);
+          const fmtTok = (n) => {
+            if (typeof n !== 'number' || !Number.isFinite(n)) return '';
+            if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+            if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+            return String(Math.round(n));
+          };
+          const ctxApi = window.__dshBeautifyContext;
+          const ctxSnap = ctxApi && typeof ctxApi.snapshot === 'function' ? ctxApi.snapshot() : null;
+          if (ctxSnap) {
+            if (typeof ctxSnap.pct === 'number' && Number.isFinite(ctxSnap.pct)) {
+              pctText = (ctxSnap.pct < 10 && ctxSnap.pct > 0 ? ctxSnap.pct.toFixed(1) : String(Math.round(ctxSnap.pct))) + '%';
+            }
+            if (typeof ctxSnap.used === 'number' && typeof ctxSnap.limit === 'number' && ctxSnap.limit > 0) {
+              tokText = fmtTok(ctxSnap.used) + ' / ' + fmtTok(ctxSnap.limit);
+            } else if (typeof ctxSnap.totalTokens === 'number') {
+              tokText = fmtTok(ctxSnap.totalTokens) + ' tok';
+            }
+            if (typeof ctxSnap.cacheHit === 'number') {
+              const hr = ctxSnap.cacheHit <= 1 ? ctxSnap.cacheHit * 100 : ctxSnap.cacheHit;
+              hitText = Math.round(hr) + '%';
+            }
+            if (typeof ctxSnap.tps === 'number' && ctxSnap.tps > 0) {
+              tpsText = ctxSnap.tps.toFixed(1) + ' tok/s';
+            }
+            if (typeof ctxSnap.turns === 'number' || typeof ctxSnap.steps === 'number') {
+              const parts = [];
+              if (typeof ctxSnap.turns === 'number') parts.push(ctxSnap.turns + '\u8f6e');
+              if (typeof ctxSnap.steps === 'number') parts.push(ctxSnap.steps + '\u6b65');
+              turnText = parts.join(' \u00b7 ');
+            }
+          }
+          const parseStatText = (raw, key) => {
+            if (!raw) return;
+            const segments = raw.split(/\s*[·•,|]\s*/);
             for (const seg of segments) {
               const t = seg.trim();
               if (!t) continue;
-              if (/tok\s*\/\s*s/i.test(t)) tpsText = t;
-              else if (/\u547d\u4e2d/.test(t)) {
+              if (!tpsText && /tok\s*\/\s*s/i.test(t)) tpsText = t;
+              else if (!hitText && /\u547d\u4e2d|cache/i.test(t)) {
                 const m = /(\d+(?:\.\d+)?\s*%)/.exec(t);
                 hitText = m ? m[1] : t;
-              } else if (/\u8f6e|\u6b65/.test(t)) turnText = t;
-              else if (/%/.test(t) && /context|window|meter|usage/.test(key)) pctText = t;
-              else if (/tok|token/i.test(t)) tokText = t;
-              else if (/%/.test(t)) pctText = t;
+              } else if (!turnText && /\u8f6e|\u6b65|turn|step/i.test(t)) turnText = t;
+              else if (!pctText && /%/.test(t) && /context|window|meter|usage|\u4e0a\u4e0b\u6587/i.test(key + ' ' + t)) {
+                const m = /(\d+(?:\.\d+)?\s*%)/.exec(t);
+                pctText = m ? m[1] : t;
+              } else if (!tokText && /\d[\d.,]*\s*[KMB]?\s*\/\s*\d[\d.,]*\s*[KMB]?/i.test(t)) {
+                tokText = t;
+              } else if (!tokText && /tok|token/i.test(t)) tokText = t;
+              else if (!pctText && /%/.test(t)) {
+                const m = /(\d+(?:\.\d+)?\s*%)/.exec(t);
+                pctText = m ? m[1] : t;
+              }
             }
+          };
+          for (const pill of doc.querySelectorAll('[data-composer-stat]')) {
+            const key = (pill.getAttribute('data-composer-stat') || '').toLowerCase();
+            const raw = [
+              pill.textContent || '',
+              pill.getAttribute('aria-label') || '',
+              pill.getAttribute('title') || '',
+            ]
+              .join(' · ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            parseStatText(raw, key);
           }
-          if (!pctText) {
-            const meter = cardEl.querySelector('[data-composer-dock]');
-            const m = meter && /(\d+)\s*%/.exec(meter.textContent || '');
-            if (m) pctText = m[1] + '%';
+          const dockScope = cardEl.querySelector('[data-composer-dock]') || doc.querySelector('[data-composer-dock]');
+          if (dockScope) {
+            const dockRaw = [
+              dockScope.textContent || '',
+              dockScope.getAttribute('aria-label') || '',
+              dockScope.getAttribute('title') || '',
+              ...Array.from(dockScope.querySelectorAll('[aria-label], [title]')).map(
+                (n) => (n.getAttribute('aria-label') || '') + ' ' + (n.getAttribute('title') || ''),
+              ),
+            ]
+              .join(' · ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            parseStatText(dockRaw, 'context');
+            if (!pctText) {
+              const pb = dockScope.querySelector('[role="progressbar"][aria-valuenow]');
+              if (pb) {
+                const v = parseFloat(pb.getAttribute('aria-valuenow'));
+                const max = parseFloat(pb.getAttribute('aria-valuemax')) || 100;
+                if (Number.isFinite(v) && max > 0) pctText = Math.round((v / max) * 100) + '%';
+              }
+            }
+            if (!pctText) {
+              for (const circle of dockScope.querySelectorAll('circle[stroke-dasharray][stroke-dashoffset]')) {
+                const da = parseFloat(circle.getAttribute('stroke-dasharray'));
+                const doff = parseFloat(circle.getAttribute('stroke-dashoffset'));
+                if (Number.isFinite(da) && da > 0 && Number.isFinite(doff) && doff >= 0 && doff <= da) {
+                  const p = Math.round((1 - doff / da) * 100);
+                  if (p >= 0 && p <= 100) {
+                    pctText = p + '%';
+                    break;
+                  }
+                }
+              }
+            }
           }
           const sigv = tpsText + '|' + tokText + '|' + pctText + '|' + turnText + '|' + hitText + '|' + (quotaLoading ? '1' : '0') + '|' + (quotaCache ? quotaCache.text : '');
           if (bar.getAttribute('data-sig') !== sigv) {
@@ -4116,40 +4277,39 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '}',
             '.ces-track {',
             '  position: relative; box-sizing: border-box; height: ' + TRACK_HEIGHT + 'px; margin-top: 2px;',
-            '  border-radius: 999px; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
+            '  border-radius: 9999px; corner-shape: round !important; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
             '  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;',
             '}',
             '.ces-track:focus-visible {',
             '  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent));',
             '  outline-offset: 2px;',
             '}',
-            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; pointer-events: none; }',
+            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; pointer-events: none; }',
             '.ces-tick {',
-            '  position: absolute; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px;',
-            '  border-radius: 50%; pointer-events: none;',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 26%, transparent);',
+            '  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
+            '  border-radius: 50%; corner-shape: round !important; pointer-events: none;',
+            '  background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 24%, transparent);',
             '}',
             '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.55); }',
             '.ces-knob {',
-            '  position: absolute; top: 50%; width: ' + KNOB_SIZE + 'px; height: ' + KNOB_SIZE + 'px;',
-            '  margin: ' + -KNOB_RADIUS + 'px 0 0 ' + -KNOB_RADIUS + 'px;',
-            '  border-radius: 50%; background: #fff;',
-            '  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(0, 0, 0, 0.06);',
+            '  position: absolute; top: 50%; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
+            '  margin: ' + -(KNOB_RADIUS - 2) + 'px 0 0 ' + -(KNOB_RADIUS - 2) + 'px;',
+            '  border-radius: 50%; corner-shape: round !important; background: #ffffff;',
+            '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);',
+            '  transition: transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '  pointer-events: none;',
             '}',
+            '.ces-track:active .ces-knob { transform: scale(1.08); }',
             '.ces-inline[data-energy="1"] .ces-track {',
-            '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
+            '  box-shadow: 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; overflow: hidden;',
-            '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
-            '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
+            '  display: none !important;',
             '}',
             '.ces-stars {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; overflow: hidden;',
-            '  pointer-events: none; transition: opacity 0.2s ease;',
+            '  display: none !important;',
             '}',
             '.ces-star {',
             '  position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; pointer-events: none;',
@@ -4205,7 +4365,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           }
           return rgbOf(mixColor(COLOR_VIOLET, COLOR_DEEP, (t - ENERGY_END) / (1 - ENERGY_END)));
         };
-        const fillBackgroundFor = (pct) => 'linear-gradient(90deg, ' + rgbOf(COLOR_BLUE) + ', ' + fillColorFor(pct) + ')';
+        const fillBackgroundFor = () => 'var(--b-accent, #4f8dff)';
         const energyFor = (pct) => clamp01((clamp01(pct) - ENERGY_START) / (1 - ENERGY_START));
         const speedFor = (pct) => Math.min(2, Math.max(0.55, 3 * clamp01(pct) - 1));
         const starLayerOpacityFor = (pct) => 0.6 + 0.4 * energyFor(pct);
@@ -4219,7 +4379,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           return false;
         };
         const valueColorFor = (pct, level) =>
-          isOffLevel(level) ? '' : rgbOf(mixColor(COLOR_BLUE, COLOR_TEXT_VIOLET, energyFor(pct)));
+          isOffLevel(level) ? '' : 'var(--b-accent, #4f8dff)';
         const knobOffsetOf = (pct) => {
           const t = Math.round(clamp01(pct) * 10000) / 10000;
           return 'calc(' + KNOB_RADIUS + 'px + ' + t + ' * (100% - ' + KNOB_RADIUS * 2 + 'px))';
@@ -4323,6 +4483,13 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           const wrap = doc.createElement('div');
           wrap.className = 'ces-wrap';
           wrap.setAttribute('data-beautify-owned', '');
+          /* Never let clicks or pointer events inside the effort slider bubble up to the
+             host menu dismiss handler — changing reasoning effort must keep the card open. */
+          for (const evType of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
+            wrap.addEventListener(evType, (ev) => {
+              ev.stopPropagation();
+            });
+          }
 
           const hdr = doc.createElement('div');
           hdr.className = 'ces-hdr';
@@ -4579,6 +4746,16 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           }
 
           if (hasModels) {
+            if (!menu.hasAttribute('data-beauty-model-replayed')) {
+              menu.setAttribute('data-beauty-model-replayed', '1');
+              const surface = menu.closest('[data-beauty-surface="1"]') || menu;
+              if (surface && configApi.get('motion', 'balanced') !== 'off' && !prefersReducedMotion()) {
+                surface.removeAttribute('data-beauty-settled');
+                surface.style.animation = 'none';
+                void surface.offsetWidth;
+                surface.style.animation = '';
+              }
+            }
             buildFooter(menu);
           }
         }
@@ -4789,20 +4966,25 @@ const menuMotion = {
     env.style(
       [
         '@keyframes beauty-pop-in {',
-        '  from { opacity: 0; scale: .96; translate: 0 4px; }',
+        '  from { opacity: 0; scale: .94; translate: 0 calc(6px * var(--b-travel, 1)); }',
         '  to   { opacity: 1; scale: 1;   translate: 0 0; }',
         '}',
         '@keyframes beauty-item-in {',
-        '  from { opacity: 0; translate: 0 5px; }',
+        '  from { opacity: 0; translate: 0 calc(5px * var(--b-travel, 1)); }',
         '  to   { opacity: 1; translate: 0 0; }',
         '}',
-        /* Layering: only the outermost surface animates with beauty-pop-in (180ms); nested
-           listbox/menu inside it must NOT replay beauty-pop-in. Rows trail by ~36ms and
-           cascade monotonically in 20ms steps, capped at item 8. */
+        /* Layering: only the outermost surface animates with beauty-pop-in; nested
+           listbox/menu inside it must NOT replay beauty-pop-in. Duration follows --b-dur-pop. */
         '[data-beauty-surface="1"],',
         ':is([role="listbox"], [role="menu"], [role="dialog"], [data-menu-material]):not([data-beautify-owned]):not([data-beautify-owned] *):not(.beauty-stat-pop):not(.beauty-ghost):not([aria-modal="true"]):not([aria-modal="true"] *):not([class*="_backdrop_"]):not([class*="_stage_"]):not([data-changes-review]):not([data-changes-review] *):not([data-changed-files]):not([data-changed-files] *):not([class*="_preview_"]):not([class*="THWGDq_"]):not([class*="_0cITKW_"]):not([class*="_9r0rkG_groups"]):not([class*="_9r0rkG_menu"] *):not(:is([role="listbox"], [role="menu"], [role="dialog"], [data-menu-material]) *) {',
         '  transform-origin: var(--beauty-pop-origin, 50% 100%);',
-        '  animation: beauty-pop-in 180ms cubic-bezier(.23,1,.32,1) both;',
+        '  animation: beauty-pop-in var(--b-dur-pop, 235ms) cubic-bezier(.23,1,.32,1) both;',
+        '}',
+        'html[data-beautify-motion="off"] [data-beauty-surface="1"],',
+        'html[data-beautify-motion="off"] [role="listbox"],',
+        'html[data-beautify-motion="off"] [role="menu"],',
+        'html[data-beautify-motion="off"] [data-menu-material] {',
+        '  animation: none !important;',
         '}',
         '[data-beauty-settled="1"] {',
         '  animation: none !important;',
@@ -4943,7 +5125,8 @@ const menuMotion = {
             if (el.isConnected) el.setAttribute('data-beauty-settled', '1');
           };
           el.addEventListener('animationend', settle, { once: true });
-          setTimeout(settle, 220);
+          const popMs = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-pop')) || 235;
+          setTimeout(settle, Math.round(popMs + 60));
         }
       }
     };
@@ -5001,10 +5184,11 @@ const menuMotion = {
       /* Flush initial state synchronously so the exit transition starts on this exact frame
          with zero 1-frame freeze. */
       void clone.offsetWidth;
+      const exitMs = Math.max(80, Math.round((parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-pop-exit')) || 165)));
       clone.style.transition =
-        'scale 135ms cubic-bezier(.23,1,.32,1), translate 135ms cubic-bezier(.23,1,.32,1), opacity 135ms cubic-bezier(.23,1,.32,1)';
-      clone.style.scale = '0.96';
-      clone.style.translate = '0 4px';
+        'scale ' + exitMs + 'ms cubic-bezier(.23,1,.32,1), translate ' + exitMs + 'ms cubic-bezier(.23,1,.32,1), opacity ' + exitMs + 'ms cubic-bezier(.23,1,.32,1)';
+      clone.style.scale = '0.94';
+      clone.style.translate = '0 5px';
       clone.style.opacity = '0';
 
       let cleaned = false;
@@ -5014,7 +5198,7 @@ const menuMotion = {
         if (clone.parentNode) clone.remove();
       };
       clone.addEventListener('transitionend', cleanup, { once: true });
-      setTimeout(cleanup, 170);
+      setTimeout(cleanup, exitMs + 50);
       live = null;
       rect = null;
     };
@@ -6296,6 +6480,10 @@ const menuMotion = {
             '}',
             'html[data-beautify-perf="1"][data-beauty-switching="1"] .beauty-prism-sheen {',
             '  opacity: 0 !important;',
+            '}',
+            'html[data-beautify-perf="1"][data-beauty-switching="1"] [data-composer-card] {',
+            '  -webkit-backdrop-filter: none !important;',
+            '  backdrop-filter: none !important;',
             '}',
           ].join('\n'),
           'beauty-perf-boost-style',
@@ -7839,26 +8027,30 @@ const menuMotion = {
             if (tabsWrap) syncTabInk(tabsWrap, true);
             if (durs && viewArea) {
               requestAnimationFrame(() => {
-                if (viewArea.isConnected) {
-                  animateEl(
-                    viewArea,
-                    [
-                      { opacity: 0, transform: 'translate3d(0, 5px, 0)' },
-                      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    durs.sessionDur,
-                  );
-                }
-                if (titleCluster && titleCluster.isConnected) {
-                  animateEl(
-                    titleCluster,
-                    [
-                      { opacity: 0, transform: 'translate3d(0, 3px, 0)' },
-                      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    Math.round(durs.sessionDur * 0.85),
-                  );
-                }
+                requestAnimationFrame(() => {
+                  if (viewArea.isConnected) {
+                    /* Pure opacity crossfade on the heavy viewArea avoids rasterizing the entire
+                       conversation subtree with a transform layer during React commit. */
+                    animateEl(
+                      viewArea,
+                      [
+                        { opacity: 0.01 },
+                        { opacity: 1 },
+                      ],
+                      Math.round(durs.sessionDur * 0.85),
+                    );
+                  }
+                  if (titleCluster && titleCluster.isConnected) {
+                    animateEl(
+                      titleCluster,
+                      [
+                        { opacity: 0, transform: 'translate3d(0, 3px, 0)' },
+                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                      ],
+                      Math.round(durs.sessionDur * 0.85),
+                    );
+                  }
+                });
               });
             }
             return;
@@ -8796,7 +8988,9 @@ const menuMotion = {
             '  outline: 2px solid var(--b-accent, #4f8dff);',
             '  outline-offset: 1px;',
             '}',
-            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] [class*="_linkIcon_"] {',
+            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] [class*="_linkIcon_"],',
+            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] [data-beauty-host-icon="1"],',
+            'html[data-beautify-file-chips="1"] [data-beauty-file-chip="1"] > svg:not([data-beautify-owned]) {',
             '  display: none !important;',
             '}',
             'html[data-beautify-file-chips="1"] button[class*="hKdVjq_fileLink"][data-beauty-file-chip="1"] {',
@@ -8874,7 +9068,22 @@ const menuMotion = {
         const applyChip = (el) => {
           if (!el || !el.isConnected) return;
           const rawPath = el.getAttribute('title') || el.textContent || '';
-          const meta = iconForPath(rawPath);
+          const isFolderHint =
+            el.getAttribute('data-kind') === 'folder' ||
+            el.getAttribute('data-type') === 'directory' ||
+            /folder|dir/i.test(String(el.className || '')) ||
+            Array.from(el.querySelectorAll('svg')).some(
+              (s) => !s.closest('.beauty-ftype-ic') && /folder/i.test(String(s.getAttribute('class') || '') + ' ' + String(s.getAttribute('data-icon') || '')),
+            );
+          const meta = isFolderHint ? { key: 'folder', ...ICONS.folder } : iconForPath(rawPath);
+          /* Hide any native leading icon inside the chip so two icons never appear side-by-side. */
+          for (const child of Array.from(el.children)) {
+            if (child.classList && child.classList.contains('beauty-ftype-ic')) continue;
+            if (child.tagName === 'BUTTON' || (child.querySelector && child.querySelector('button'))) continue;
+            const hasSvg = child.tagName === 'svg' || child.tagName === 'SVG' || !!(child.querySelector && child.querySelector('svg'));
+            const txt = (child.textContent || '').trim();
+            if (hasSvg && !txt) child.setAttribute('data-beauty-host-icon', '1');
+          }
           if (el.getAttribute('data-beauty-file-key') === meta.key && el.querySelector(':scope > .beauty-ftype-ic')) {
             return;
           }
@@ -8989,6 +9198,9 @@ const menuMotion = {
           pendingRefs.clear();
           iconTemplateCache.clear();
           for (const el of doc.querySelectorAll('.beauty-ftype-ic')) el.remove();
+          for (const el of doc.querySelectorAll('[data-beauty-host-icon]')) {
+            el.removeAttribute('data-beauty-host-icon');
+          }
           for (const el of doc.querySelectorAll('[data-beauty-file-chip]')) {
             el.removeAttribute('data-beauty-file-chip');
             el.removeAttribute('data-beauty-file-key');
@@ -10118,7 +10330,7 @@ const menuMotion = {
             'html[data-beautify-sidebar-compact="1"] [class*="GAkraW_sessionOverflowButton"] {',
             '  position: relative;',
             '  border-radius: 6px;',
-            '  transition: background-color 180ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms ease, box-shadow 180ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  transition: background-color var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1), color var(--b-dur-fade, 155ms) ease, transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
             'html[data-beautify-sidebar-compact="1"] [class*="wnFoaW_projectRow"]:active,',
             'html[data-beautify-sidebar-compact="1"] [class*="wnFoaW_sessionRow"]:active,',
@@ -10456,7 +10668,9 @@ const menuMotion = {
               if (!sid || !models || typeof models.directoryFor !== 'function') return;
               const dir = models.directoryFor(sid);
               const st = dir && dir.store && dir.store.getSnapshot ? dir.store.getSnapshot() : null;
-              if (!st || !st.current || typeof dir.select !== 'function') return;
+              if (!st || !st.current) return;
+              if (typeof dir.setReasoningEffort === 'function') { dir.setReasoningEffort(effortId); return; }
+              if (typeof dir.select !== 'function') return;
               dir.select({
                 provider: st.current.provider,
                 model: st.current.model,
@@ -10467,6 +10681,133 @@ const menuMotion = {
 
           sctx.effect(() => () => {
             delete window.__dshBeautifyModels;
+          });
+        });
+      } catch (_) {}
+    }
+
+    function registerContextBridge(ctx) {
+      try {
+        if (!ctx || typeof ctx.inject !== 'function') return;
+        ctx.inject(['sessions'], (sctx) => {
+          const sessions = sctx.sessions;
+          const pickNum = (...vals) => {
+            for (const v of vals) {
+              if (typeof v === 'number' && Number.isFinite(v)) return v;
+            }
+            return null;
+          };
+          const activeSessionId = () => {
+            const el = doc.querySelector('[data-conversation-session]');
+            const attr = el && el.getAttribute('data-conversation-session');
+            if (attr) return attr;
+            try {
+              const list = sessions && sessions.list && sessions.list.getSnapshot ? sessions.list.getSnapshot() : null;
+              if (Array.isArray(list) && list.length) return list[0].sessionId || list[0].id || null;
+            } catch (_) {}
+            return null;
+          };
+          const extractFromObj = (obj) => {
+            if (!obj || typeof obj !== 'object') return null;
+            const pressure = obj.contextPressure || obj.pressure || (obj.projections && obj.projections.contextPressure) || null;
+            const breakdown = obj.contextBreakdown || obj.breakdown || (obj.projections && obj.projections.contextBreakdown) || null;
+            const usage = obj.usage || obj.tokenUsage || obj.stats || obj.metrics || null;
+            const used = pickNum(
+              pressure && pressure.usedTokens,
+              pressure && pressure.tokens,
+              pressure && pressure.used,
+              pressure && pressure.currentTokens,
+              breakdown && breakdown.totalTokens,
+              breakdown && breakdown.usedTokens,
+              breakdown && breakdown.total,
+              usage && usage.contextTokens,
+              usage && usage.promptTokens,
+              usage && usage.inputTokens,
+              obj.contextTokens,
+            );
+            const limit = pickNum(
+              pressure && pressure.maxTokens,
+              pressure && pressure.limit,
+              pressure && pressure.contextWindow,
+              pressure && pressure.windowTokens,
+              breakdown && breakdown.maxTokens,
+              breakdown && breakdown.contextWindow,
+              usage && usage.contextWindow,
+              usage && usage.maxTokens,
+              obj.contextWindow,
+              obj.maxContextTokens,
+            );
+            let pct = pickNum(
+              pressure && pressure.percent,
+              pressure && pressure.percentage,
+              pressure && (typeof pressure.ratio === 'number' ? pressure.ratio * 100 : null),
+              pressure && (typeof pressure.utilization === 'number' ? pressure.utilization * 100 : null),
+              breakdown && breakdown.percent,
+              breakdown && (typeof breakdown.ratio === 'number' ? breakdown.ratio * 100 : null),
+            );
+            if (pct !== null && pct > 0 && pct <= 1 && (used === null || (limit !== null && used / limit > 0.02))) {
+              pct = pct * 100;
+            }
+            if (pct === null && used !== null && limit !== null && limit > 0) {
+              pct = (used / limit) * 100;
+            }
+            const totalTokens = pickNum(
+              usage && usage.totalTokens,
+              usage && usage.billedTokens,
+              obj.totalTokens,
+              used,
+            );
+            const cacheHit = pickNum(
+              usage && usage.cacheHitRate,
+              usage && usage.cacheHitPercent,
+              obj.cacheHitRate,
+            );
+            const tps = pickNum(
+              usage && usage.tokensPerSecond,
+              usage && usage.tps,
+              obj.tokensPerSecond,
+              obj.tps,
+            );
+            const turns = pickNum(obj.turnCount, obj.turns, usage && usage.turns);
+            const steps = pickNum(obj.stepCount, obj.steps, usage && usage.steps);
+            if (pct === null && used === null && totalTokens === null && tps === null && turns === null) return null;
+            return { used, limit, pct, totalTokens, cacheHit, tps, turns, steps };
+          };
+          window.__dshBeautifyContext = {
+            snapshot() {
+              try {
+                const sid = activeSessionId();
+                if (!sid || !sessions) return null;
+                const candidates = [];
+                const snap = typeof sessions.getSnapshot === 'function' ? sessions.getSnapshot() : null;
+                if (snap && snap.byId && snap.byId[sid]) candidates.push(snap.byId[sid]);
+                if (sessions.byId && sessions.byId[sid]) candidates.push(sessions.byId[sid]);
+                for (const fnName of ['sessionFor', 'get', 'getSession', 'conversationFor']) {
+                  if (typeof sessions[fnName] === 'function') {
+                    const s = sessions[fnName](sid);
+                    if (s) {
+                      candidates.push(s);
+                      if (s.store && typeof s.store.getSnapshot === 'function') candidates.push(s.store.getSnapshot());
+                      if (typeof s.getSnapshot === 'function') candidates.push(s.getSnapshot());
+                    }
+                  }
+                }
+                for (const c of candidates) {
+                  const res = extractFromObj(c);
+                  if (res) return res;
+                }
+              } catch (_) {}
+              return null;
+            },
+          };
+          const notify = () => window.dispatchEvent(new CustomEvent(NS + ':context-update'));
+          let unsub = null;
+          if (sessions && typeof sessions.subscribe === 'function') {
+            try { unsub = sessions.subscribe(notify); } catch (_) {}
+          }
+          sctx.effect(() => () => {
+            if (typeof unsub === 'function') unsub();
+            delete window.__dshBeautifyContext;
           });
         });
       } catch (_) {}
@@ -10793,6 +11134,7 @@ const menuMotion = {
       registerBeautifyPanel(ctx);
       registerGeneralSettingsTakeover(ctx);
       registerModelBridge(ctx);
+      registerContextBridge(ctx);
       registerSidebarBridge(ctx);
       registerWorkspaceFilesBridge(ctx);
       registerHostSettingsBridge(ctx);

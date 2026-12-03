@@ -1,9 +1,9 @@
 /* core/tokens.js — motion & palette design tokens */
     const MOTION_LEVELS = {
-      off: { slide: 1, fade: 1, glow: 0 },
-      subtle: { slide: 90, fade: 110, glow: 0.35 },
-      balanced: { slide: 145, fade: 140, glow: 0.6 },
-      ultra: { slide: 215, fade: 200, glow: 1 },
+      off: { slide: 1, fade: 1, pop: 1, press: 1, drawer: 1, glow: 0, travel: 0 },
+      subtle: { slide: 85, fade: 95, pop: 145, press: 90, drawer: 160, glow: 0.3, travel: 0.5 },
+      balanced: { slide: 145, fade: 155, pop: 235, press: 125, drawer: 245, glow: 0.65, travel: 1 },
+      ultra: { slide: 230, fade: 240, pop: 330, press: 165, drawer: 350, glow: 1, travel: 1.45 },
     };
 
     const PALETTES = {
@@ -61,10 +61,19 @@
       const reduced = prefersReducedMotion() || level === 'off';
       const slide = reduced ? 1 : m.slide;
       const fade = reduced ? 1 : m.fade;
+      const pop = reduced ? 1 : m.pop;
+      const press = reduced ? 1 : m.press;
+      const drawer = reduced ? 1 : m.drawer;
+      const travel = reduced ? 0 : m.travel;
 
       root.style.setProperty('--b-dur-slide', slide + 'ms');
       root.style.setProperty('--b-dur-fade', fade + 'ms');
-      root.style.setProperty('--b-dur-quick', Math.round(fade * 0.7) + 'ms');
+      root.style.setProperty('--b-dur-quick', Math.max(1, Math.round(fade * 0.7)) + 'ms');
+      root.style.setProperty('--b-dur-pop', pop + 'ms');
+      root.style.setProperty('--b-dur-pop-exit', Math.max(1, Math.round(pop * 0.7)) + 'ms');
+      root.style.setProperty('--b-dur-press', press + 'ms');
+      root.style.setProperty('--b-dur-drawer', drawer + 'ms');
+      root.style.setProperty('--b-travel', String(travel));
       root.style.setProperty('--b-glow', String(reduced ? 0 : m.glow));
       root.style.setProperty('--b-ease', 'cubic-bezier(.22,.61,.36,1)');
       root.style.setProperty('--b-ease-out', 'cubic-bezier(.16,1,.3,1)');

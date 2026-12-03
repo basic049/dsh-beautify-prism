@@ -57,40 +57,39 @@
             '}',
             '.ces-track {',
             '  position: relative; box-sizing: border-box; height: ' + TRACK_HEIGHT + 'px; margin-top: 2px;',
-            '  border-radius: 999px; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
+            '  border-radius: 9999px; corner-shape: round !important; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
             '  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;',
             '}',
             '.ces-track:focus-visible {',
             '  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent));',
             '  outline-offset: 2px;',
             '}',
-            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; pointer-events: none; }',
+            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; pointer-events: none; }',
             '.ces-tick {',
-            '  position: absolute; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px;',
-            '  border-radius: 50%; pointer-events: none;',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 26%, transparent);',
+            '  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
+            '  border-radius: 50%; corner-shape: round !important; pointer-events: none;',
+            '  background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 24%, transparent);',
             '}',
             '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.55); }',
             '.ces-knob {',
-            '  position: absolute; top: 50%; width: ' + KNOB_SIZE + 'px; height: ' + KNOB_SIZE + 'px;',
-            '  margin: ' + -KNOB_RADIUS + 'px 0 0 ' + -KNOB_RADIUS + 'px;',
-            '  border-radius: 50%; background: #fff;',
-            '  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(0, 0, 0, 0.06);',
+            '  position: absolute; top: 50%; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
+            '  margin: ' + -(KNOB_RADIUS - 2) + 'px 0 0 ' + -(KNOB_RADIUS - 2) + 'px;',
+            '  border-radius: 50%; corner-shape: round !important; background: #ffffff;',
+            '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);',
+            '  transition: transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
             '  pointer-events: none;',
             '}',
+            '.ces-track:active .ces-knob { transform: scale(1.08); }',
             '.ces-inline[data-energy="1"] .ces-track {',
-            '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
+            '  box-shadow: 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; overflow: hidden;',
-            '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
-            '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
+            '  display: none !important;',
             '}',
             '.ces-stars {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; overflow: hidden;',
-            '  pointer-events: none; transition: opacity 0.2s ease;',
+            '  display: none !important;',
             '}',
             '.ces-star {',
             '  position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; pointer-events: none;',
@@ -146,7 +145,7 @@
           }
           return rgbOf(mixColor(COLOR_VIOLET, COLOR_DEEP, (t - ENERGY_END) / (1 - ENERGY_END)));
         };
-        const fillBackgroundFor = (pct) => 'linear-gradient(90deg, ' + rgbOf(COLOR_BLUE) + ', ' + fillColorFor(pct) + ')';
+        const fillBackgroundFor = () => 'var(--b-accent, #4f8dff)';
         const energyFor = (pct) => clamp01((clamp01(pct) - ENERGY_START) / (1 - ENERGY_START));
         const speedFor = (pct) => Math.min(2, Math.max(0.55, 3 * clamp01(pct) - 1));
         const starLayerOpacityFor = (pct) => 0.6 + 0.4 * energyFor(pct);
@@ -160,7 +159,7 @@
           return false;
         };
         const valueColorFor = (pct, level) =>
-          isOffLevel(level) ? '' : rgbOf(mixColor(COLOR_BLUE, COLOR_TEXT_VIOLET, energyFor(pct)));
+          isOffLevel(level) ? '' : 'var(--b-accent, #4f8dff)';
         const knobOffsetOf = (pct) => {
           const t = Math.round(clamp01(pct) * 10000) / 10000;
           return 'calc(' + KNOB_RADIUS + 'px + ' + t + ' * (100% - ' + KNOB_RADIUS * 2 + 'px))';
@@ -264,6 +263,13 @@
           const wrap = doc.createElement('div');
           wrap.className = 'ces-wrap';
           wrap.setAttribute('data-beautify-owned', '');
+          /* Never let clicks or pointer events inside the effort slider bubble up to the
+             host menu dismiss handler — changing reasoning effort must keep the card open. */
+          for (const evType of ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
+            wrap.addEventListener(evType, (ev) => {
+              ev.stopPropagation();
+            });
+          }
 
           const hdr = doc.createElement('div');
           hdr.className = 'ces-hdr';
@@ -520,6 +526,16 @@
           }
 
           if (hasModels) {
+            if (!menu.hasAttribute('data-beauty-model-replayed')) {
+              menu.setAttribute('data-beauty-model-replayed', '1');
+              const surface = menu.closest('[data-beauty-surface="1"]') || menu;
+              if (surface && configApi.get('motion', 'balanced') !== 'off' && !prefersReducedMotion()) {
+                surface.removeAttribute('data-beauty-settled');
+                surface.style.animation = 'none';
+                void surface.offsetWidth;
+                surface.style.animation = '';
+              }
+            }
             buildFooter(menu);
           }
         }

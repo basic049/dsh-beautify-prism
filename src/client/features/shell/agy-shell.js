@@ -362,6 +362,9 @@
           quotaCache = null;
           fetchQuota(true);
         });
+        env.on(window, NS + ':context-update', () => {
+          syncSoon();
+        });
 
         /* Remembers the trigger and row of the visible composer. While a turn is generating the
            host hides `.tools`, so `findAdd()` stops matching — without this the stat bar froze
@@ -596,6 +599,8 @@
                 const wasOpen = item.getAttribute('data-open') === '1';
                 closeAllStats(false);
                 if (!wasOpen) {
+                  bar.removeAttribute('data-sig');
+                  syncMetrics();
                   positionStatPop(item);
                   item.setAttribute('data-open', '1');
                   btn.setAttribute('aria-expanded', 'true');
@@ -611,34 +616,114 @@
           if (!seatEl) return row;
           if (bar.parentElement !== row) row.appendChild(bar);
 
-          /* Numbers come from the host pills, mapped by their own text shape. */
+          /* Numbers come from DSH session context projection first (like dsh-context),
+             then fall back to host DOM pills, aria-label/title, and SVG progress rings. */
           let tpsText = '';
           let tokText = '';
           let pctText = '';
           let turnText = '';
           let hitText = '';
-          for (const pill of doc.querySelectorAll('[data-composer-stat]')) {
-            const key = (pill.getAttribute('data-composer-stat') || '').toLowerCase();
-            const raw = (pill.textContent || '').replace(/\s+/g, ' ').trim();
-            if (!raw) continue;
-            const segments = raw.split(/\s*[·•]\s*/);
+          const fmtTok = (n) => {
+            if (typeof n !== 'number' || !Number.isFinite(n)) return '';
+            if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+            if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+            return String(Math.round(n));
+          };
+          const ctxApi = window.__dshBeautifyContext;
+          const ctxSnap = ctxApi && typeof ctxApi.snapshot === 'function' ? ctxApi.snapshot() : null;
+          if (ctxSnap) {
+            if (typeof ctxSnap.pct === 'number' && Number.isFinite(ctxSnap.pct)) {
+              pctText = (ctxSnap.pct < 10 && ctxSnap.pct > 0 ? ctxSnap.pct.toFixed(1) : String(Math.round(ctxSnap.pct))) + '%';
+            }
+            if (typeof ctxSnap.used === 'number' && typeof ctxSnap.limit === 'number' && ctxSnap.limit > 0) {
+              tokText = fmtTok(ctxSnap.used) + ' / ' + fmtTok(ctxSnap.limit);
+            } else if (typeof ctxSnap.totalTokens === 'number') {
+              tokText = fmtTok(ctxSnap.totalTokens) + ' tok';
+            }
+            if (typeof ctxSnap.cacheHit === 'number') {
+              const hr = ctxSnap.cacheHit <= 1 ? ctxSnap.cacheHit * 100 : ctxSnap.cacheHit;
+              hitText = Math.round(hr) + '%';
+            }
+            if (typeof ctxSnap.tps === 'number' && ctxSnap.tps > 0) {
+              tpsText = ctxSnap.tps.toFixed(1) + ' tok/s';
+            }
+            if (typeof ctxSnap.turns === 'number' || typeof ctxSnap.steps === 'number') {
+              const parts = [];
+              if (typeof ctxSnap.turns === 'number') parts.push(ctxSnap.turns + '\u8f6e');
+              if (typeof ctxSnap.steps === 'number') parts.push(ctxSnap.steps + '\u6b65');
+              turnText = parts.join(' \u00b7 ');
+            }
+          }
+          const parseStatText = (raw, key) => {
+            if (!raw) return;
+            const segments = raw.split(/\s*[·•,|]\s*/);
             for (const seg of segments) {
               const t = seg.trim();
               if (!t) continue;
-              if (/tok\s*\/\s*s/i.test(t)) tpsText = t;
-              else if (/\u547d\u4e2d/.test(t)) {
+              if (!tpsText && /tok\s*\/\s*s/i.test(t)) tpsText = t;
+              else if (!hitText && /\u547d\u4e2d|cache/i.test(t)) {
                 const m = /(\d+(?:\.\d+)?\s*%)/.exec(t);
                 hitText = m ? m[1] : t;
-              } else if (/\u8f6e|\u6b65/.test(t)) turnText = t;
-              else if (/%/.test(t) && /context|window|meter|usage/.test(key)) pctText = t;
-              else if (/tok|token/i.test(t)) tokText = t;
-              else if (/%/.test(t)) pctText = t;
+              } else if (!turnText && /\u8f6e|\u6b65|turn|step/i.test(t)) turnText = t;
+              else if (!pctText && /%/.test(t) && /context|window|meter|usage|\u4e0a\u4e0b\u6587/i.test(key + ' ' + t)) {
+                const m = /(\d+(?:\.\d+)?\s*%)/.exec(t);
+                pctText = m ? m[1] : t;
+              } else if (!tokText && /\d[\d.,]*\s*[KMB]?\s*\/\s*\d[\d.,]*\s*[KMB]?/i.test(t)) {
+                tokText = t;
+              } else if (!tokText && /tok|token/i.test(t)) tokText = t;
+              else if (!pctText && /%/.test(t)) {
+                const m = /(\d+(?:\.\d+)?\s*%)/.exec(t);
+                pctText = m ? m[1] : t;
+              }
             }
+          };
+          for (const pill of doc.querySelectorAll('[data-composer-stat]')) {
+            const key = (pill.getAttribute('data-composer-stat') || '').toLowerCase();
+            const raw = [
+              pill.textContent || '',
+              pill.getAttribute('aria-label') || '',
+              pill.getAttribute('title') || '',
+            ]
+              .join(' · ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            parseStatText(raw, key);
           }
-          if (!pctText) {
-            const meter = cardEl.querySelector('[data-composer-dock]');
-            const m = meter && /(\d+)\s*%/.exec(meter.textContent || '');
-            if (m) pctText = m[1] + '%';
+          const dockScope = cardEl.querySelector('[data-composer-dock]') || doc.querySelector('[data-composer-dock]');
+          if (dockScope) {
+            const dockRaw = [
+              dockScope.textContent || '',
+              dockScope.getAttribute('aria-label') || '',
+              dockScope.getAttribute('title') || '',
+              ...Array.from(dockScope.querySelectorAll('[aria-label], [title]')).map(
+                (n) => (n.getAttribute('aria-label') || '') + ' ' + (n.getAttribute('title') || ''),
+              ),
+            ]
+              .join(' · ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            parseStatText(dockRaw, 'context');
+            if (!pctText) {
+              const pb = dockScope.querySelector('[role="progressbar"][aria-valuenow]');
+              if (pb) {
+                const v = parseFloat(pb.getAttribute('aria-valuenow'));
+                const max = parseFloat(pb.getAttribute('aria-valuemax')) || 100;
+                if (Number.isFinite(v) && max > 0) pctText = Math.round((v / max) * 100) + '%';
+              }
+            }
+            if (!pctText) {
+              for (const circle of dockScope.querySelectorAll('circle[stroke-dasharray][stroke-dashoffset]')) {
+                const da = parseFloat(circle.getAttribute('stroke-dasharray'));
+                const doff = parseFloat(circle.getAttribute('stroke-dashoffset'));
+                if (Number.isFinite(da) && da > 0 && Number.isFinite(doff) && doff >= 0 && doff <= da) {
+                  const p = Math.round((1 - doff / da) * 100);
+                  if (p >= 0 && p <= 100) {
+                    pctText = p + '%';
+                    break;
+                  }
+                }
+              }
+            }
           }
           const sigv = tpsText + '|' + tokText + '|' + pctText + '|' + turnText + '|' + hitText + '|' + (quotaLoading ? '1' : '0') + '|' + (quotaCache ? quotaCache.text : '');
           if (bar.getAttribute('data-sig') !== sigv) {

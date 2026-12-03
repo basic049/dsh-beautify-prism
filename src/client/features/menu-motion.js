@@ -21,20 +21,25 @@ const menuMotion = {
     env.style(
       [
         '@keyframes beauty-pop-in {',
-        '  from { opacity: 0; scale: .96; translate: 0 4px; }',
+        '  from { opacity: 0; scale: .94; translate: 0 calc(6px * var(--b-travel, 1)); }',
         '  to   { opacity: 1; scale: 1;   translate: 0 0; }',
         '}',
         '@keyframes beauty-item-in {',
-        '  from { opacity: 0; translate: 0 5px; }',
+        '  from { opacity: 0; translate: 0 calc(5px * var(--b-travel, 1)); }',
         '  to   { opacity: 1; translate: 0 0; }',
         '}',
-        /* Layering: only the outermost surface animates with beauty-pop-in (180ms); nested
-           listbox/menu inside it must NOT replay beauty-pop-in. Rows trail by ~36ms and
-           cascade monotonically in 20ms steps, capped at item 8. */
+        /* Layering: only the outermost surface animates with beauty-pop-in; nested
+           listbox/menu inside it must NOT replay beauty-pop-in. Duration follows --b-dur-pop. */
         '[data-beauty-surface="1"],',
         ':is([role="listbox"], [role="menu"], [role="dialog"], [data-menu-material]):not([data-beautify-owned]):not([data-beautify-owned] *):not(.beauty-stat-pop):not(.beauty-ghost):not([aria-modal="true"]):not([aria-modal="true"] *):not([class*="_backdrop_"]):not([class*="_stage_"]):not([data-changes-review]):not([data-changes-review] *):not([data-changed-files]):not([data-changed-files] *):not([class*="_preview_"]):not([class*="THWGDq_"]):not([class*="_0cITKW_"]):not([class*="_9r0rkG_groups"]):not([class*="_9r0rkG_menu"] *):not(:is([role="listbox"], [role="menu"], [role="dialog"], [data-menu-material]) *) {',
         '  transform-origin: var(--beauty-pop-origin, 50% 100%);',
-        '  animation: beauty-pop-in 180ms cubic-bezier(.23,1,.32,1) both;',
+        '  animation: beauty-pop-in var(--b-dur-pop, 235ms) cubic-bezier(.23,1,.32,1) both;',
+        '}',
+        'html[data-beautify-motion="off"] [data-beauty-surface="1"],',
+        'html[data-beautify-motion="off"] [role="listbox"],',
+        'html[data-beautify-motion="off"] [role="menu"],',
+        'html[data-beautify-motion="off"] [data-menu-material] {',
+        '  animation: none !important;',
         '}',
         '[data-beauty-settled="1"] {',
         '  animation: none !important;',
@@ -175,7 +180,8 @@ const menuMotion = {
             if (el.isConnected) el.setAttribute('data-beauty-settled', '1');
           };
           el.addEventListener('animationend', settle, { once: true });
-          setTimeout(settle, 220);
+          const popMs = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-pop')) || 235;
+          setTimeout(settle, Math.round(popMs + 60));
         }
       }
     };
@@ -233,10 +239,11 @@ const menuMotion = {
       /* Flush initial state synchronously so the exit transition starts on this exact frame
          with zero 1-frame freeze. */
       void clone.offsetWidth;
+      const exitMs = Math.max(80, Math.round((parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-pop-exit')) || 165)));
       clone.style.transition =
-        'scale 135ms cubic-bezier(.23,1,.32,1), translate 135ms cubic-bezier(.23,1,.32,1), opacity 135ms cubic-bezier(.23,1,.32,1)';
-      clone.style.scale = '0.96';
-      clone.style.translate = '0 4px';
+        'scale ' + exitMs + 'ms cubic-bezier(.23,1,.32,1), translate ' + exitMs + 'ms cubic-bezier(.23,1,.32,1), opacity ' + exitMs + 'ms cubic-bezier(.23,1,.32,1)';
+      clone.style.scale = '0.94';
+      clone.style.translate = '0 5px';
       clone.style.opacity = '0';
 
       let cleaned = false;
@@ -246,7 +253,7 @@ const menuMotion = {
         if (clone.parentNode) clone.remove();
       };
       clone.addEventListener('transitionend', cleanup, { once: true });
-      setTimeout(cleanup, 170);
+      setTimeout(cleanup, exitMs + 50);
       live = null;
       rect = null;
     };

@@ -26,6 +26,7 @@
     /* Last placed point, used to tell a typing glide from a jump (paste, click, restore). */
     let lastShot = null;
     let lastInsertAt = 0;
+    let lastDeleteAt = 0;
     let compAnchor = null;
         let blinkTimer = 0;
         let composing = false;
@@ -239,6 +240,7 @@
               host,
               composing,
               recentInsert: !composing && now() - lastInsertAt < 180,
+              recentDelete: !composing && now() - lastDeleteAt < 180,
             },
           }));
 
@@ -362,7 +364,9 @@
         bind(doc, 'selectionchange', schedule, capture);
         bind(doc, 'input', (e) => {
           const it = e && e.inputType ? e.inputType : '';
-          if (!composing && (!it || it === 'insertText' || it === 'insertCompositionText' || it === 'insertFromComposition')) {
+          if (!composing && it && it.startsWith('delete')) {
+            lastDeleteAt = now();
+          } else if (!composing && (!it || it === 'insertText' || it === 'insertCompositionText' || it === 'insertFromComposition')) {
             lastInsertAt = now();
           }
           onKey();

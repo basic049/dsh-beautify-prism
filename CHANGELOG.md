@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.12.1 (2026-12-03)
+
+### Fixed & Polished
+- **Context Telemetry**: Added `sessions` projection bridge (`contextPressure` / `contextBreakdown`) plus enhanced DOM/ARIA/SVG ring fallback and live refresh on click so context usage loads reliably.
+- **Session Switch Performance**: Switched heavy `viewArea` transition to double-rAF pure opacity crossfade, paused composer `backdrop-filter` during session switch, and removed non-GPU `box-shadow` transitions on sidebar rows.
+- **Model & Permission Controls**: Restored tactile `:active` press scaling (`scale(0.955)`) on model and permission triggers, replayed smooth popover entrance after auto-drill, and tuned menu open/exit timing to follow `--b-dur-pop`.
+- **Effort Slider & Round Controls**: Stopped pointer/click bubbling inside the effort slider so picking a level no longer closes the menu; enforced `corner-shape: round` across all toggle switches and slider thumbs (overriding DSH global `superellipse`) for true circular white knobs; replaced neon purple track glow with clean accent styling.
+- **Folder Chip Icons**: Automatically hide native leading icons inside file/folder chips so sent folder attachments never show duplicate icons.
+- **Smooth Text Insert & Delete**: Added deletion tracking (`recentDelete`) in `smooth-caret` and a soft GPU evaporation veil for backspacing in `smooth-text`, with smoother easing.
+- **Motion Tiers**: Expanded `off` / `subtle` / `balanced` / `ultra` tokens (`--b-dur-pop`, `--b-dur-press`, `--b-dur-drawer`, `--b-travel`) and wired them across menus, stat popovers, switches, sidebar, and smooth text.
+
 ## v0.12.0 (2026-12-03)
 
 ### Added

@@ -1,7 +1,7 @@
-/* features/caret/smooth-text.js — GPU feathered ink curtain for smooth typing text reveal */
+/* features/caret/smooth-text.js — GPU feathered ink curtain for smooth typing & deletion */
     const smoothText = {
       id: 'smooth-text',
-      title: '平滑文本输入',
+      title: '平滑文本输入与删除',
       defaultOn: true,
       setup(env) {
         const doc = env.doc;
@@ -15,6 +15,10 @@
             '  z-index: 1;',
             '  transform-origin: right center;',
             '  will-change: transform, opacity;',
+            '}',
+            '.beauty-type-veil[data-dir="del"] {',
+            '  transform-origin: left center;',
+            '  border-radius: 3px;',
             '}',
           ].join('\n'),
           'beauty-smooth-text-style',
@@ -78,60 +82,119 @@
         env.on(window, NS + ':caret', (e) => {
           if (prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
           const d = e.detail || {};
-          if (!d.visible || !d.recentInsert || d.composing || !d.layer || !d.host) return;
+          if (!d.visible || d.composing || !d.layer || !d.host) return;
           if (d.prevPx === null || d.prevPx === undefined || d.prevPy === null || d.prevPy === undefined) return;
+
+          const isInsert = !!d.recentInsert;
+          const isDelete = !!d.recentDelete;
+          if (!isInsert && !isDelete) return;
 
           const dx = d.px - d.prevPx;
           const dy = Math.abs(d.py - d.prevPy);
           const h = d.h || 18;
-          if (dx < 2 || dx > 320 || dy > Math.max(6, h * 0.45)) return;
+          if (dy > Math.max(6, h * 0.45)) return;
 
           const rawSlide = getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-slide');
           const slideDur = parseFloat(rawSlide) || 145;
-          const dur = Math.min(185, Math.max(95, Math.round(slideDur * 0.95)));
-          const bg = resolveSurfaceBg(d.host);
 
-          while (activeVeils.length >= 6) {
-            const oldest = activeVeils.shift();
-            if (oldest) oldest.cleanup();
+          if (isInsert && dx >= 1.5 && dx <= 340) {
+            const dur = Math.min(240, Math.max(85, Math.round(slideDur * 1.05)));
+            const bg = resolveSurfaceBg(d.host);
+
+            while (activeVeils.length >= 8) {
+              const oldest = activeVeils.shift();
+              if (oldest) oldest.cleanup();
+            }
+
+            const veil = doc.createElement('div');
+            veil.className = 'beauty-type-veil';
+            veil.setAttribute('data-beautify-owned', '');
+            veil.setAttribute('aria-hidden', 'true');
+            veil.style.left = (d.prevPx - 1) + 'px';
+            veil.style.top = (d.py - 2) + 'px';
+            veil.style.width = (dx + 4) + 'px';
+            veil.style.height = (h + 4) + 'px';
+            veil.style.background = 'linear-gradient(90deg, transparent 0%, ' + bg + ' 38%, ' + bg + ' 100%)';
+
+            d.layer.appendChild(veil);
+
+            let cleaned = false;
+            const entry = {
+              cleanup: () => {
+                if (cleaned) return;
+                cleaned = true;
+                const idx = activeVeils.indexOf(entry);
+                if (idx >= 0) activeVeils.splice(idx, 1);
+                if (veil.parentNode) veil.remove();
+              },
+            };
+            activeVeils.push(entry);
+
+            if (typeof veil.animate === 'function') {
+              const anim = veil.animate(
+                [
+                  { transform: 'scaleX(1)', opacity: 0.92 },
+                  { transform: 'scaleX(0)', opacity: 0 },
+                ],
+                { duration: dur, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' },
+              );
+              anim.onfinish = entry.cleanup;
+              anim.oncancel = entry.cleanup;
+            }
+            setTimeout(entry.cleanup, dur + 80);
+            return;
           }
 
-          const veil = doc.createElement('div');
-          veil.className = 'beauty-type-veil';
-          veil.setAttribute('data-beautify-owned', '');
-          veil.setAttribute('aria-hidden', 'true');
-          veil.style.left = (d.prevPx - 1) + 'px';
-          veil.style.top = (d.py - 2) + 'px';
-          veil.style.width = (dx + 3) + 'px';
-          veil.style.height = (h + 4) + 'px';
-          veil.style.background = 'linear-gradient(90deg, transparent 0%, ' + bg + ' 28%, ' + bg + ' 100%)';
+          if (isDelete && dx <= -1.5 && dx >= -340) {
+            const span = Math.abs(dx);
+            const dur = Math.min(200, Math.max(75, Math.round(slideDur * 0.85)));
+            const isDark = !!(doc.body && doc.body.hasAttribute('data-ds-dark-theme'));
+            const tint = isDark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(15, 23, 42, 0.10)';
 
-          d.layer.appendChild(veil);
+            while (activeVeils.length >= 8) {
+              const oldest = activeVeils.shift();
+              if (oldest) oldest.cleanup();
+            }
 
-          let cleaned = false;
-          const entry = {
-            cleanup: () => {
-              if (cleaned) return;
-              cleaned = true;
-              const idx = activeVeils.indexOf(entry);
-              if (idx >= 0) activeVeils.splice(idx, 1);
-              if (veil.parentNode) veil.remove();
-            },
-          };
-          activeVeils.push(entry);
+            const veil = doc.createElement('div');
+            veil.className = 'beauty-type-veil';
+            veil.setAttribute('data-dir', 'del');
+            veil.setAttribute('data-beautify-owned', '');
+            veil.setAttribute('aria-hidden', 'true');
+            veil.style.left = d.px + 'px';
+            veil.style.top = (d.py + 1) + 'px';
+            veil.style.width = (span + 2) + 'px';
+            veil.style.height = Math.max(12, h - 2) + 'px';
+            veil.style.background =
+              'linear-gradient(90deg, ' + tint + ' 0%, color-mix(in srgb, var(--b-accent, #4f8dff) 16%, ' + tint + ') 55%, transparent 100%)';
 
-          if (typeof veil.animate === 'function') {
-            const anim = veil.animate(
-              [
-                { transform: 'scaleX(1)', opacity: 0.96 },
-                { transform: 'scaleX(0)', opacity: 0 },
-              ],
-              { duration: dur, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)', fill: 'forwards' },
-            );
-            anim.onfinish = entry.cleanup;
-            anim.oncancel = entry.cleanup;
+            d.layer.appendChild(veil);
+
+            let cleaned = false;
+            const entry = {
+              cleanup: () => {
+                if (cleaned) return;
+                cleaned = true;
+                const idx = activeVeils.indexOf(entry);
+                if (idx >= 0) activeVeils.splice(idx, 1);
+                if (veil.parentNode) veil.remove();
+              },
+            };
+            activeVeils.push(entry);
+
+            if (typeof veil.animate === 'function') {
+              const anim = veil.animate(
+                [
+                  { transform: 'scaleX(1)', opacity: 0.72 },
+                  { transform: 'scaleX(0.15)', opacity: 0 },
+                ],
+                { duration: dur, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' },
+              );
+              anim.onfinish = entry.cleanup;
+              anim.oncancel = entry.cleanup;
+            }
+            setTimeout(entry.cleanup, dur + 80);
           }
-          setTimeout(entry.cleanup, dur + 80);
         });
 
         env.dispose(() => {

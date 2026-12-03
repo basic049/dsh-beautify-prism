@@ -164,9 +164,9 @@ html[data-beautify-agy] .beauty-stat-pop {
   transform: translate3d(var(--pop-tx, -50%), 6px, 0) scale(0.95);
   transform-origin: var(--pop-origin-x, 50%) 100% !important;
   transition:
-    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    visibility 0s linear 140ms;
+    opacity var(--b-dur-pop-exit, 165ms) cubic-bezier(0.23, 1, 0.32, 1),
+    transform var(--b-dur-pop-exit, 165ms) cubic-bezier(0.23, 1, 0.32, 1),
+    visibility 0s linear var(--b-dur-pop-exit, 165ms);
   will-change: transform, opacity;
 }
 html[data-beautify-agy] body[data-ds-dark-theme] .beauty-stat-pop {
@@ -183,8 +183,8 @@ html[data-beautify-agy] .beauty-stat-item[data-open='1'] .beauty-stat-pop {
   opacity: 1;
   transform: translate3d(var(--pop-tx, -50%), 0, 0) scale(1);
   transition:
-    opacity 190ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 190ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity var(--b-dur-pop, 235ms) cubic-bezier(0.23, 1, 0.32, 1),
+    transform var(--b-dur-pop, 235ms) cubic-bezier(0.23, 1, 0.32, 1),
     visibility 0s linear 0s;
 }
 @keyframes beauty-stat-sec-in {
