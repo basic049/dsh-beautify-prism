@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.1.0';
+    const VERSION = '0.1.1';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -514,6 +514,15 @@ window.__ModuleLoader__.load({
             '.beauty-quota-kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }',
             '.beauty-quota-big { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }',
             '.beauty-quota-meta { font-size: 12px; color: var(--dsw-alias-label-tertiary, #64748b); }',
+            '.beauty-select {',
+            '  width: 220px; height: 34px; padding: 0 28px 0 10px; border-radius: 8px; box-sizing: border-box;',
+            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.14));',
+            '  background: var(--dsw-alias-bg-base, #f8fafc);',
+            '  color: var(--dsw-alias-label-primary, #0f172a);',
+            '  font: 400 12.5px/1.3 inherit; outline: none; cursor: pointer;',
+            '  transition: border-color 140ms ease;',
+            '}',
+            '.beauty-select:focus { border-color: var(--b-accent, #4f8dff); }',
             '.beauty-text-input {',
             '  width: 220px; padding: 7px 10px; border-radius: 8px; box-sizing: border-box;',
             '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.14));',
@@ -1110,26 +1119,52 @@ window.__ModuleLoader__.load({
       hostFontSlider(row(gType, '代码字号', '代码块与行内代码字号 (10–16 px)'), 'code', 10, 16, 11);
       hostFontSlider(row(gType, '终端字号', '侧边栏与内嵌终端字号 (10–20 px)'), 'terminal', 10, 20, 13);
 
+      const FONT_PRESETS = {
+        text: [
+          { value: '', label: '官方默认字体' },
+          { value: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif', label: '苹方 / 微软雅黑（清晰中文）' },
+          { value: '"Inter", "PingFang SC", system-ui, sans-serif', label: 'Inter + 系统中文' },
+          { value: '"Noto Sans SC", "HarmonyOS Sans SC", sans-serif', label: '思源黑体 / 鸿蒙黑体' },
+          { value: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif', label: '系统原生无衬线' },
+        ],
+        code: [
+          { value: '', label: '官方默认等宽字体' },
+          { value: '"JetBrains Mono", "Cascadia Code", Consolas, monospace', label: 'JetBrains Mono' },
+          { value: '"Cascadia Code", "Fira Code", Consolas, monospace', label: 'Cascadia Code' },
+          { value: '"Fira Code", "JetBrains Mono", monospace', label: 'Fira Code' },
+          { value: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', label: '系统默认等宽' },
+        ],
+        terminal: [
+          { value: '', label: '官方默认终端字体' },
+          { value: '"Cascadia Mono", "JetBrains Mono", Consolas, monospace', label: 'Cascadia Mono' },
+          { value: '"JetBrains Mono", Consolas, monospace', label: 'JetBrains Mono' },
+          { value: 'Consolas, "Courier New", monospace', label: 'Consolas' },
+        ],
+      };
+
       const hostFontFamily = (line, role) => {
-        const wrap = addEl('div', { class: 'beauty-text-wrap' }, line);
-        const input = addEl('input', { class: 'beauty-text-input', type: 'text', placeholder: '默认字体' }, wrap);
+        const select = addEl('select', { class: 'beauty-select', 'aria-label': line.querySelector('.beauty-row-label')?.textContent || role }, line);
+        const presets = FONT_PRESETS[role] || FONT_PRESETS.text;
+        for (const opt of presets) {
+          addEl('option', { value: opt.value, text: opt.label }, select);
+        }
         const paint = () => {
-          const ff = window.__dshBeautifyTheme ? window.__dshBeautifyTheme.get().fontFamilies[role] : '';
-          if (doc.activeElement !== input) input.value = ff || '';
-        };
-        const commit = () => {
-          if (window.__dshBeautifyTheme) window.__dshBeautifyTheme.setFontFamily(role, input.value.trim());
+          const ff = (window.__dshBeautifyTheme ? window.__dshBeautifyTheme.get().fontFamilies[role] : '') || '';
+          const has = Array.from(select.options).some((o) => o.value === ff);
+          if (!has && ff) {
+            addEl('option', { value: ff, text: '自定义：' + ff }, select);
+          }
+          select.value = ff;
         };
         paint();
-        listen(input, 'keydown', (e) => {
-          if (e.key === 'Enter') { commit(); input.blur(); }
+        listen(select, 'change', () => {
+          if (window.__dshBeautifyTheme) window.__dshBeautifyTheme.setFontFamily(role, select.value);
         });
-        listen(input, 'blur', commit);
         syncers.push(paint);
       };
-      hostFontFamily(row(gType, '正文字体', '留空恢复官方默认无衬线字体'), 'text');
-      hostFontFamily(row(gType, '代码字体', '如 JetBrains Mono, Fira Code'), 'code');
-      hostFontFamily(row(gType, '终端字体', '终端等宽字体族'), 'terminal');
+      hostFontFamily(row(gType, '正文字体', '选择对话正文与界面字体'), 'text');
+      hostFontFamily(row(gType, '代码字体', '选择代码块与行内代码字体'), 'code');
+      hostFontFamily(row(gType, '终端字体', '选择内嵌终端等宽字体'), 'terminal');
 
       const gSurface = group(pApp, '界面外观与光效', '调整输入框样式、高光细节、侧栏样式和浮层透明度。');
       switchFor(row(gSurface, '输入框布局与质感', '优化输入框外观、底部工具栏排版和按钮样式'), 'agy-shell', true);
@@ -1223,12 +1258,7 @@ window.__ModuleLoader__.load({
       const gNav = group(pInt, '文件与侧边栏', '控制对话文件预览方式和右侧边栏文件导航。');
       switchFor(row(gNav, '对话流文件优先展开预览', '点击工具行中的文件名先展开下方预览栏，并在预览栏最右侧提供「侧边栏」按钮；思考流中的引用文件保持直接打开侧边栏'), 'file-preview-first', true);
       switchFor(row(gNav, '隐藏侧边栏默认开始页', '通过文件或代码审查打开右侧边栏时自动关闭默认的「开始」标签页；仍可通过右上角手动打开开始页'), 'sidebar-no-guide', true);
-      switchFor(row(gNav, '右侧边栏 IDE 文件导航', '隐藏原生「显示文件树」，改为顶部可点击路径面包屑与可搜索目录弹窗'), 'sidebar-file-nav', true);
-      switchFor(row(gNav, '横向文件切换条与进度条', '在文件预览顶部下方展开当前目录及子目录的横向文件切换条（默认关闭，按需开启）'), 'fileNavStrip', false);
-      segmented(row(gNav, '横向文件列表顺序', '控制打开文件时，当前文件默认排在最前面还是保持原目录顺序'), 'fileNavOrder', [
-        { value: 'active-first', label: '当前文件置顶' },
-        { value: 'natural', label: '保持原顺序' },
-      ], 'active-first');
+      switchFor(row(gNav, '右侧边栏文件路径导航', '隐藏原生「显示文件树」，改为顶部可点击路径面包屑'), 'sidebar-file-nav', true);
 
       /* ---- Tab 3: 光标与动效 ------------------------------------------------------- */
       const pMot = panels.get('motion');
@@ -1685,7 +1715,12 @@ window.__ModuleLoader__.load({
         const EDITABLE =
           'textarea, input[type="text"], input[type="search"], input:not([type]), ' +
           '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
-        const isEditable = (n) => !!n && n.nodeType === 1 && n.matches && n.matches(EDITABLE);
+        const isEditable = (n) =>
+          !!n &&
+          n.nodeType === 1 &&
+          n.matches &&
+          n.matches(EDITABLE) &&
+          !(n.closest && n.closest('.beauty-page-root'));
 
         /* ---------------------------------------------------------------- measurement ---- */
         const { contentOrigin, metricsFor, rectInField, okRect, blockOf, rectInRich, clipBox } = createCaretGeometry(doc, mirror);
@@ -4444,15 +4479,18 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '}',
             '.ces-track:active .ces-knob { transform: scale(1.08); }',
             '.ces-inline[data-energy="1"] .ces-track {',
-            '  box-shadow: 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
+            '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  display: none !important;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
+            '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
             '}',
             '.ces-stars {',
-            '  display: none !important;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; transition: opacity 0.2s ease;',
             '}',
             '.ces-star {',
             '  position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; pointer-events: none;',
@@ -4508,7 +4546,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           }
           return rgbOf(mixColor(COLOR_VIOLET, COLOR_DEEP, (t - ENERGY_END) / (1 - ENERGY_END)));
         };
-        const fillBackgroundFor = () => 'var(--b-accent, #4f8dff)';
+        const fillBackgroundFor = (pct) => 'linear-gradient(90deg, ' + rgbOf(COLOR_BLUE) + ', ' + fillColorFor(pct) + ')';
         const energyFor = (pct) => clamp01((clamp01(pct) - ENERGY_START) / (1 - ENERGY_START));
         const speedFor = (pct) => Math.min(2, Math.max(0.55, 3 * clamp01(pct) - 1));
         const starLayerOpacityFor = (pct) => 0.6 + 0.4 * energyFor(pct);
@@ -4522,7 +4560,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           return false;
         };
         const valueColorFor = (pct, level) =>
-          isOffLevel(level) ? '' : 'var(--b-accent, #4f8dff)';
+          isOffLevel(level) ? '' : rgbOf(mixColor(COLOR_BLUE, COLOR_TEXT_VIOLET, energyFor(pct)));
         const knobOffsetOf = (pct) => {
           const t = Math.round(clamp01(pct) * 10000) / 10000;
           return 'calc(' + KNOB_RADIUS + 'px + ' + t + ' * (100% - ' + KNOB_RADIUS * 2 + 'px))';
@@ -4580,6 +4618,30 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             m.a = 0;
           }
           return m;
+        };
+
+        /* Capture-phase guard so clicks/drags inside .ces-wrap never trigger host outside-click menu dismissal. */
+        for (const evType of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+          env.on(
+            doc,
+            evType,
+            (e) => {
+              if (e.target && e.target.closest && e.target.closest('.ces-wrap')) {
+                e.stopPropagation();
+              }
+            },
+            true,
+          );
+        }
+
+        const reopenMenuIfDismissed = (triggerAnchor) => {
+          setTimeout(() => {
+            if (doc.querySelector('[class*="_9r0rkG_menu"]')) return;
+            const btn =
+              (triggerAnchor && triggerAnchor.isConnected && triggerAnchor) ||
+              doc.querySelector('[data-composer-card] button[aria-haspopup="menu"]');
+            if (btn) btn.click();
+          }, 40);
         };
 
         const levelsCache = { key: null, efforts: [] };
@@ -4782,7 +4844,12 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
                 busyTimer = 0;
                 if (menu.isConnected) menu.removeAttribute('data-beauty-effort-committing');
               }, 450);
-              if (api && typeof api.selectEffort === 'function') api.selectEffort(chosen.id);
+              if (api && typeof api.selectEffort === 'function') {
+                const triggerBtn = doc.querySelector('[data-composer-card] button[aria-haspopup="menu"][aria-expanded="true"]') ||
+                  doc.querySelector('[data-composer-card] button[aria-haspopup="menu"]');
+                api.selectEffort(chosen.id);
+                reopenMenuIfDismissed(triggerBtn);
+              }
             };
             if (commitTimer) {
               clearTimeout(commitTimer);
@@ -6166,6 +6233,38 @@ const menuMotion = {
             '  opacity: 0 !important;',
             '  pointer-events: none !important;',
             '}',
+            'html[data-beautify-selection-bar="1"] ::selection {',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
+            '  color: inherit;',
+            '}',
+            'html[data-beautify-selection-bar="1"] body[data-ds-dark-theme] ::selection {',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 30%, transparent);',
+            '  color: #ffffff;',
+            '}',
+            '.beauty-sel-glow-layer {',
+            '  position: fixed;',
+            '  inset: 0;',
+            '  pointer-events: none;',
+            '  z-index: 2147481990;',
+            '}',
+            '@keyframes beauty-sel-pill-in {',
+            '  from { opacity: 0; transform: scale(0.965); }',
+            '  to   { opacity: 1; transform: scale(1); }',
+            '}',
+            '.beauty-sel-pill {',
+            '  position: fixed;',
+            '  border-radius: 5px;',
+            '  corner-shape: round !important;',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 16%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 26%, transparent);',
+            '  transform-origin: center;',
+            '  animation: beauty-sel-pill-in var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
+            '  will-change: transform, opacity;',
+            '}',
+            'body[data-ds-dark-theme] .beauty-sel-pill {',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 20%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 32%, transparent);',
+            '}',
             '.beauty-sel-bar {',
             '  position: fixed;',
             '  z-index: 2147482000;',
@@ -6225,7 +6324,7 @@ const menuMotion = {
             '  background: var(--b-agy-line, rgba(15, 23, 42, 0.1));',
             '}',
             '@media (prefers-reduced-motion: reduce) {',
-            '  .beauty-sel-bar { animation: none !important; }',
+            '  .beauty-sel-bar, .beauty-sel-pill { animation: none !important; }',
             '  .beauty-sel-btn { transition-duration: 1ms !important; transform: none !important; }',
             '}',
           ].join('\n'),
@@ -6233,16 +6332,50 @@ const menuMotion = {
         );
 
         let bar = null;
+        let glowLayer = null;
         let currentKey = '';
         let checkTimer = 0;
         let copyTimer = 0;
         let isDragging = false;
+
+        const clearGlow = () => {
+          if (glowLayer && glowLayer.parentNode) glowLayer.remove();
+          glowLayer = null;
+        };
+
+        const paintRoundedGlow = (range) => {
+          clearGlow();
+          if (!range || prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
+          const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
+          if (!rects.length || rects.length > 48) return;
+          const layer = doc.createElement('div');
+          layer.className = 'beauty-sel-glow-layer';
+          layer.setAttribute('data-beautify-owned', '');
+          layer.setAttribute('aria-hidden', 'true');
+          let count = 0;
+          for (const r of rects) {
+            if (r.width < 2 || r.height < 6) continue;
+            const pill = doc.createElement('div');
+            pill.className = 'beauty-sel-pill';
+            pill.style.left = Math.round(r.left - 2) + 'px';
+            pill.style.top = Math.round(r.top - 1) + 'px';
+            pill.style.width = Math.round(r.width + 4) + 'px';
+            pill.style.height = Math.round(r.height + 2) + 'px';
+            layer.appendChild(pill);
+            count++;
+          }
+          if (count > 0) {
+            doc.body.appendChild(layer);
+            glowLayer = layer;
+          }
+        };
 
         const hideBar = () => {
           if (copyTimer) {
             clearTimeout(copyTimer);
             copyTimer = 0;
           }
+          clearGlow();
           if (bar && bar.parentNode) bar.remove();
           bar = null;
           currentKey = '';
@@ -6443,6 +6576,7 @@ const menuMotion = {
           if (inChat && !anchorEl.closest('[data-composer-card]')) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
+            paintRoundedGlow(range);
             showBar('chat:' + text, rect, [
               {
                 label: '引用',
@@ -6484,6 +6618,7 @@ const menuMotion = {
           if (sidebarFile) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
+            paintRoundedGlow(range);
             showBar('file:' + sidebarFile + ':' + text, rect, [
               {
                 label: '引用',
@@ -9445,10 +9580,10 @@ const menuMotion = {
       },
     };
 
-/* features/sidebar-file-nav.js — IDE breadcrumb explorer, searchable dropdown, horizontal file strip & scrub bar */
+/* features/sidebar-file-nav.js — lightweight breadcrumb explorer & directory quick-picker (no extra strip/sub-panes) */
     const sidebarFileNav = {
       id: 'sidebar-file-nav',
-      title: '右侧边栏 IDE 文件导航',
+      title: '右侧边栏文件路径导航',
       defaultOn: true,
       setup(env) {
         const doc = document;
@@ -9457,7 +9592,6 @@ const menuMotion = {
 
         env.style(
           [
-            /* ---- Hide native file-tree toggle & drawer inside preview tabs ---- */
             'html[data-beautify-file-nav="1"] button[data-files-navigator-toggle],',
             'html[data-beautify-file-nav="1"] [class*="_3R73eq_content"] > [class*="_4EiRdG_navigator"],',
             'html[data-beautify-file-nav="1"] [class*="_3R73eq_content"] > [class*="_4EiRdG_overlay"] {',
@@ -9466,7 +9600,6 @@ const menuMotion = {
             'html[data-beautify-file-nav="1"] [class*="_3R73eq_header"][data-beauty-fnav-host="1"] [data-textpreview-path] {',
             '  display: none !important;',
             '}',
-            /* ---- Smooth file switch crossfade ---- */
             'html[data-beautify-file-nav="1"] [data-textpreview-content][data-beauty-switching="1"] {',
             '  opacity: 0.72;',
             '  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);',
@@ -9474,7 +9607,6 @@ const menuMotion = {
             'html[data-beautify-file-nav="1"] [data-textpreview-content] {',
             '  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
-            /* ---- Breadcrumb bar ---- */
             '.beauty-fnav-crumbs {',
             '  display: flex;',
             '  align-items: center;',
@@ -9523,270 +9655,6 @@ const menuMotion = {
             '  user-select: none;',
             '  flex: none;',
             '}',
-            /* ---- Searchable Directory Dropdown Popover ---- */
-            '.beauty-fnav-drop {',
-            '  position: fixed;',
-            '  z-index: 2147482100;',
-            '  width: 280px;',
-            '  max-width: min(340px, 90vw);',
-            '  max-height: 360px;',
-            '  display: flex;',
-            '  flex-direction: column;',
-            '  border-radius: 10px;',
-            '  border: 1px solid var(--b-agy-line-strong, rgba(15, 23, 42, 0.14));',
-            '  background: var(--dsw-alias-bg-layer-2, #ffffff);',
-            '  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.22), 0 1px 3px rgba(15, 23, 42, 0.08);',
-            '  color: var(--dsw-alias-label-primary, #0f172a);',
-            '  overflow: hidden;',
-            '  animation: beauty-fnav-drop-in 150ms cubic-bezier(0.23, 1, 0.32, 1) both;',
-            '}',
-            'body[data-ds-dark-theme] .beauty-fnav-drop {',
-            '  background: var(--dsw-alias-bg-layer-2, #17181e);',
-            '  border-color: rgba(255, 255, 255, 0.14);',
-            '  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);',
-            '  color: var(--dsw-alias-label-primary, #f2f4f8);',
-            '}',
-            '@keyframes beauty-fnav-drop-in {',
-            '  from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); }',
-            '  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }',
-            '}',
-            '.beauty-fnav-drop-head {',
-            '  display: flex;',
-            '  align-items: center;',
-            '  justify-content: space-between;',
-            '  gap: 8px;',
-            '  padding: 7px 10px;',
-            '  border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.08));',
-            '  font-size: 11px;',
-            '  color: var(--dsw-alias-label-tertiary, #64748b);',
-            '}',
-            '.beauty-fnav-drop-title {',
-            '  overflow: hidden;',
-            '  text-overflow: ellipsis;',
-            '  white-space: nowrap;',
-            '  font-weight: 500;',
-            '}',
-            '.beauty-fnav-drop-scope {',
-            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  background: transparent;',
-            '  color: var(--dsw-alias-label-secondary);',
-            '  border-radius: 5px;',
-            '  padding: 2px 6px;',
-            '  font-size: 11px;',
-            '  cursor: pointer;',
-            '  flex: none;',
-            '}',
-            '@media (hover: hover) and (pointer: fine) {',
-            '  .beauty-fnav-drop-scope:hover {',
-            '    background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);',
-            '    color: var(--dsw-alias-label-primary);',
-            '  }',
-            '}',
-            '.beauty-fnav-drop-search-wrap {',
-            '  padding: 6px 8px 4px;',
-            '  border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.06));',
-            '}',
-            '.beauty-fnav-drop-search {',
-            '  width: 100%;',
-            '  box-sizing: border-box;',
-            '  height: 26px;',
-            '  padding: 0 8px;',
-            '  border-radius: 6px;',
-            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);',
-            '  color: inherit;',
-            '  font: 400 12px/1 var(--dsw-font-family, system-ui, sans-serif);',
-            '  outline: none;',
-            '}',
-            '.beauty-fnav-drop-search:focus {',
-            '  border-color: var(--b-accent, #4f8dff);',
-            '}',
-            '.beauty-fnav-drop-list {',
-            '  overflow-y: auto;',
-            '  padding: 4px;',
-            '  display: flex;',
-            '  flex-direction: column;',
-            '  gap: 1px;',
-            '}',
-            '.beauty-fnav-drop-item {',
-            '  display: flex;',
-            '  align-items: center;',
-            '  gap: 7px;',
-            '  width: 100%;',
-            '  padding: 5px 8px;',
-            '  border: none;',
-            '  border-radius: 6px;',
-            '  background: transparent;',
-            '  color: inherit;',
-            '  font: 400 12px/18px var(--dsw-font-family, system-ui, sans-serif);',
-            '  text-align: left;',
-            '  cursor: pointer;',
-            '  transition: background-color 100ms ease;',
-            '}',
-            '@media (hover: hover) and (pointer: fine) {',
-            '  .beauty-fnav-drop-item:hover {',
-            '    background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);',
-            '  }',
-            '}',
-            '.beauty-fnav-drop-item[data-hl="1"] {',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);',
-            '}',
-            '.beauty-fnav-drop-item[data-active="1"] {',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 14%, transparent);',
-            '  font-weight: 500;',
-            '}',
-            '.beauty-fnav-drop-name {',
-            '  flex: 1 1 auto;',
-            '  min-width: 0;',
-            '  overflow: hidden;',
-            '  text-overflow: ellipsis;',
-            '  white-space: nowrap;',
-            '}',
-            '.beauty-fnav-drop-chev {',
-            '  color: var(--dsw-alias-label-tertiary);',
-            '  font-size: 11px;',
-            '  flex: none;',
-            '}',
-            '.beauty-fnav-drop-empty {',
-            '  padding: 14px 8px;',
-            '  text-align: center;',
-            '  font-size: 12px;',
-            '  color: var(--dsw-alias-label-tertiary);',
-            '}',
-            /* ---- Horizontal File Strip + Scrub Progress Bar ---- */
-            '.beauty-fnav-strip-wrap[hidden] { display: none !important; }',
-            '.beauty-fnav-strip-wrap {',
-            '  position: relative;',
-            '  display: flex;',
-            '  flex-direction: column;',
-            '  border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.08));',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 1.8%, var(--dsw-alias-bg-base, #ffffff));',
-            '  flex: none;',
-            '}',
-            'body[data-ds-dark-theme] .beauty-fnav-strip-wrap {',
-            '  background: color-mix(in srgb, #ffffff 2%, var(--dsw-alias-bg-base, #0e0e11));',
-            '}',
-            '.beauty-fnav-strip-row {',
-            '  display: flex;',
-            '  align-items: center;',
-            '  gap: 6px;',
-            '  padding: 5px 10px 3px;',
-            '  min-width: 0;',
-            '}',
-            '.beauty-fnav-scope-pill {',
-            '  display: inline-flex;',
-            '  align-items: center;',
-            '  gap: 4px;',
-            '  height: 24px;',
-            '  padding: 0 7px;',
-            '  border-radius: 6px;',
-            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  background: transparent;',
-            '  color: var(--dsw-alias-label-secondary);',
-            '  font: 500 11px/1 var(--dsw-font-family, system-ui, sans-serif);',
-            '  white-space: nowrap;',
-            '  cursor: pointer;',
-            '  flex: none;',
-            '}',
-            '.beauty-fnav-strip {',
-            '  display: flex;',
-            '  align-items: center;',
-            '  gap: 4px;',
-            '  flex: 1 1 auto;',
-            '  min-width: 0;',
-            '  overflow-x: auto;',
-            '  scrollbar-width: none;',
-            '  padding: 1px 0;',
-            '}',
-            '.beauty-fnav-strip::-webkit-scrollbar { display: none; }',
-            '.beauty-fnav-strip[data-fade-left="1"][data-fade-right="1"] {',
-            '  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);',
-            '  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);',
-            '}',
-            '.beauty-fnav-strip[data-fade-left="1"]:not([data-fade-right="1"]) {',
-            '  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 100%);',
-            '  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 100%);',
-            '}',
-            '.beauty-fnav-strip[data-fade-right="1"]:not([data-fade-left="1"]) {',
-            '  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%);',
-            '  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 16px), transparent 100%);',
-            '}',
-            '.beauty-fnav-chip {',
-            '  position: relative;',
-            '  display: inline-flex;',
-            '  align-items: center;',
-            '  gap: 4px;',
-            '  height: 25px;',
-            '  padding: 0 8px;',
-            '  border-radius: 6px;',
-            '  border: 1px solid transparent;',
-            '  background: transparent;',
-            '  color: var(--dsw-alias-label-secondary, #475569);',
-            '  font: 400 12px/1 var(--dsw-font-family, system-ui, sans-serif);',
-            '  white-space: nowrap;',
-            '  cursor: pointer;',
-            '  flex: none;',
-            '  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 100ms cubic-bezier(0.23, 1, 0.32, 1);',
-            '}',
-            '@media (hover: hover) and (pointer: fine) {',
-            '  .beauty-fnav-chip:hover {',
-            '    background: color-mix(in srgb, var(--dsw-alias-label-primary) 5.5%, transparent);',
-            '    color: var(--dsw-alias-label-primary);',
-            '  }',
-            '}',
-            '.beauty-fnav-chip:active { transform: scale(0.97); }',
-            '.beauty-fnav-chip[data-active="1"] {',
-            '  background: var(--dsw-alias-bg-layer-2, #ffffff);',
-            '  border-color: var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  color: var(--dsw-alias-label-primary, #0f172a);',
-            '  font-weight: 500;',
-            '  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);',
-            '}',
-            'body[data-ds-dark-theme] .beauty-fnav-chip[data-active="1"] {',
-            '  background: rgba(255, 255, 255, 0.075);',
-            '  border-color: rgba(255, 255, 255, 0.11);',
-            '  color: #f2f4f8;',
-            '  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);',
-            '}',
-            '.beauty-fnav-chip[data-active="1"]::after {',
-            '  content: "";',
-            '  position: absolute;',
-            '  left: 7px;',
-            '  right: 7px;',
-            '  bottom: 0;',
-            '  height: 2px;',
-            '  border-radius: 2px;',
-            '  background: var(--b-accent, #4f8dff);',
-            '}',
-            '.beauty-fnav-dir {',
-            '  color: var(--dsw-alias-label-tertiary, #94a3b8);',
-            '  font-size: 11px;',
-            '}',
-            '.beauty-fnav-count {',
-            '  font-size: 11px;',
-            '  color: var(--dsw-alias-label-tertiary, #94a3b8);',
-            '  font-variant-numeric: tabular-nums;',
-            '  white-space: nowrap;',
-            '  flex: none;',
-            '}',
-            '.beauty-fnav-order-btn {',
-            '  height: 22px;',
-            '  padding: 0 7px;',
-            '  border-radius: 5px;',
-            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  background: transparent;',
-            '  color: var(--dsw-alias-label-tertiary);',
-            '  font: 500 11px/1 var(--dsw-font-family, system-ui, sans-serif);',
-            '  cursor: pointer;',
-            '  flex: none;',
-            '  white-space: nowrap;',
-            '}',
-            '@media (hover: hover) and (pointer: fine) {',
-            '  .beauty-fnav-order-btn:hover {',
-            '    color: var(--dsw-alias-label-primary);',
-            '    background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);',
-            '  }',
-            '}',
             '.beauty-fnav-ic {',
             '  display: inline-flex;',
             '  align-items: center;',
@@ -9800,65 +9668,8 @@ const menuMotion = {
             '  color: var(--ft-dark, currentColor);',
             '}',
             '.beauty-fnav-ic svg { width: 13px; height: 13px; display: block; }',
-            /* ---- Tactile Hairline Scrub Progress Bar ---- */
-            '.beauty-fnav-scrub {',
-            '  position: relative;',
-            '  height: 9px;',
-            '  margin: 0 10px 3px;',
-            '  cursor: pointer;',
-            '  display: flex;',
-            '  align-items: center;',
-            '  touch-action: none;',
-            '}',
-            '.beauty-fnav-scrub[data-overflow="0"] { display: none; }',
-            '.beauty-fnav-scrub-track {',
-            '  position: relative;',
-            '  width: 100%;',
-            '  height: 2.5px;',
-            '  border-radius: 999px;',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);',
-            '  overflow: hidden;',
-            '  transition: height 130ms ease;',
-            '}',
-            '@media (hover: hover) and (pointer: fine) {',
-            '  .beauty-fnav-scrub:hover .beauty-fnav-scrub-track { height: 4px; }',
-            '}',
-            '.beauty-fnav-scrub-thumb {',
-            '  position: absolute;',
-            '  left: 0;',
-            '  top: 0;',
-            '  height: 100%;',
-            '  border-radius: 999px;',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 72%, var(--dsw-alias-label-primary));',
-            '  will-change: transform;',
-            '}',
-            '.beauty-fnav-ctx {',
-            '  position: fixed; z-index: 2147482200; min-width: 148px; padding: 4px;',
-            '  border-radius: 9px; border: 1px solid var(--b-agy-line-strong, rgba(15, 23, 42, 0.14));',
-            '  background: var(--dsw-alias-bg-layer-2, #ffffff);',
-            '  box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.24), 0 1px 3px rgba(15, 23, 42, 0.08);',
-            '  color: var(--dsw-alias-label-primary, #0f172a);',
-            '  display: flex; flex-direction: column; gap: 1px;',
-            '  animation: beauty-fnav-drop-in var(--b-dur-pop, 180ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
-            '}',
-            'body[data-ds-dark-theme] .beauty-fnav-ctx {',
-            '  background: var(--dsw-alias-bg-layer-2, #17181e);',
-            '  border-color: rgba(255, 255, 255, 0.14);',
-            '  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);',
-            '  color: var(--dsw-alias-label-primary, #f2f4f8);',
-            '}',
-            '.beauty-fnav-ctx-btn {',
-            '  width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent;',
-            '  color: inherit; font: 400 12px/1.3 var(--dsw-font-family, system-ui, sans-serif);',
-            '  text-align: left; cursor: pointer;',
-            '  transition: background-color 110ms ease;',
-            '}',
-            '@media (hover: hover) and (pointer: fine) {',
-            '  .beauty-fnav-ctx-btn:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }',
-            '}',
             '@media (prefers-reduced-motion: reduce) {',
-            '  .beauty-fnav-drop { animation: none !important; }',
-            '  .beauty-fnav-crumb, .beauty-fnav-chip, html[data-beautify-file-nav="1"] [data-textpreview-content] { transition-duration: 1ms !important; transform: none !important; }',
+            '  .beauty-fnav-crumb, html[data-beautify-file-nav="1"] [data-textpreview-content] { transition-duration: 1ms !important; transform: none !important; }',
             '}',
           ].join('\n'),
           'beauty-sidebar-file-nav-style',
@@ -9870,45 +9681,8 @@ const menuMotion = {
           '</svg>';
 
         const normSlash = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
-        const stripEnabled = () => configApi.enabled('fileNavStrip', false);
-        const byNatural = new Intl.Collator(void 0, { numeric: true, sensitivity: 'base' });
         const hosts = new Map();
         const iconCache = new Map();
-        let activeDrop = null;
-        let activeCtx = null;
-
-        const closeCtx = () => {
-          if (activeCtx && activeCtx.parentNode) activeCtx.remove();
-          activeCtx = null;
-        };
-
-        const openChipContextMenu = (x, y, preview, sessionId, f) => {
-          closeCtx();
-          const menu = doc.createElement('div');
-          menu.className = 'beauty-fnav-ctx';
-          menu.setAttribute('data-beautify-owned', '');
-          menu.style.left = Math.round(clamp(x, 8, Math.max(8, window.innerWidth - 168))) + 'px';
-          menu.style.top = Math.round(clamp(y, 8, Math.max(8, window.innerHeight - 90))) + 'px';
-
-          const mkBtn = (label, onClick) => {
-            const b = doc.createElement('button');
-            b.type = 'button';
-            b.className = 'beauty-fnav-ctx-btn';
-            b.textContent = label;
-            b.addEventListener('click', (ev) => {
-              ev.stopPropagation();
-              closeCtx();
-              onClick();
-            });
-            return b;
-          };
-          menu.appendChild(mkBtn('在新标签页打开', () => openWithFade(preview, sessionId, f.fullPath, { newTab: true })));
-          menu.appendChild(mkBtn('复制相对路径', () => {
-            try { navigator.clipboard.writeText(f.relPath); } catch (_) {}
-          }));
-          doc.body.appendChild(menu);
-          activeCtx = menu;
-        };
 
         const iconNode = (fileName, isDir) => {
           if (isDir) {
@@ -9944,184 +9718,6 @@ const menuMotion = {
           return tpl.cloneNode(true);
         };
 
-        const closeDrop = () => {
-          if (activeDrop && activeDrop.parentNode) activeDrop.remove();
-          activeDrop = null;
-        };
-
-        const openWithFade = (preview, sessionId, filePath, opts) => {
-          const filesApi = window.__dshBeautifyFiles;
-          if (!filesApi || !sessionId) return;
-          const content = preview && preview.querySelector('[data-textpreview-content]');
-          if (content && !(opts && opts.newTab)) {
-            content.setAttribute('data-beauty-switching', '1');
-            setTimeout(() => {
-              if (content.isConnected) content.removeAttribute('data-beauty-switching');
-            }, 180);
-          }
-          filesApi.openFile(sessionId, filePath, opts);
-        };
-
-        const openDirDropdown = async (anchorEl, dirPath, state, onScopeChange) => {
-          const filesApi = window.__dshBeautifyFiles;
-          if (!filesApi) return;
-          const { sessionId, cwd } = filesApi.getSessionInfo();
-          if (!sessionId) return;
-
-          closeDrop();
-          const drop = doc.createElement('div');
-          drop.className = 'beauty-fnav-drop';
-          drop.setAttribute('data-beautify-owned', '');
-          doc.body.appendChild(drop);
-          activeDrop = drop;
-
-          const ar = anchorEl.getBoundingClientRect();
-          drop.style.top = Math.round(ar.bottom + 6) + 'px';
-          drop.style.left = Math.round(clamp(ar.left, 12, Math.max(12, window.innerWidth - 292))) + 'px';
-
-          const renderDir = async (targetDir) => {
-            if (!drop.isConnected) return;
-            const normTarget = normSlash(targetDir);
-            drop.textContent = '';
-
-            const head = doc.createElement('div');
-            head.className = 'beauty-fnav-drop-head';
-            const title = doc.createElement('span');
-            title.className = 'beauty-fnav-drop-title';
-            title.textContent = normTarget.split('/').pop() || normTarget;
-            head.appendChild(title);
-
-            if (stripEnabled()) {
-              const scopeBtn = doc.createElement('button');
-              scopeBtn.type = 'button';
-              scopeBtn.className = 'beauty-fnav-drop-scope';
-              scopeBtn.textContent = '横向浏览此目录';
-              scopeBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                onScopeChange(normTarget);
-                closeDrop();
-              });
-              head.appendChild(scopeBtn);
-            }
-            drop.appendChild(head);
-
-            const searchWrap = doc.createElement('div');
-            searchWrap.className = 'beauty-fnav-drop-search-wrap';
-            const searchInput = doc.createElement('input');
-            searchInput.type = 'text';
-            searchInput.className = 'beauty-fnav-drop-search';
-            searchInput.placeholder = '筛选文件夹或文件...';
-            searchWrap.appendChild(searchInput);
-            drop.appendChild(searchWrap);
-
-            const list = doc.createElement('div');
-            list.className = 'beauty-fnav-drop-list';
-            drop.appendChild(list);
-
-            const res = await filesApi.listDir(sessionId, normTarget, false);
-            if (!drop.isConnected) return;
-
-            const parentDir = cwd && normTarget !== cwd && normTarget.startsWith(cwd + '/')
-              ? (normTarget.slice(0, normTarget.lastIndexOf('/')) || cwd)
-              : null;
-
-            const dirs = res.entries.filter((x) => x.type === 'directory').sort((a, b) => byNatural.compare(a.name, b.name));
-            const files = res.entries.filter((x) => x.type === 'file').sort((a, b) => byNatural.compare(a.name, b.name));
-            const allItems = [
-              ...(parentDir ? [{ kind: 'up', name: '..', path: parentDir }] : []),
-              ...dirs.map((d) => ({ kind: 'dir', name: d.name, path: normTarget + '/' + d.name })),
-              ...files.map((f) => ({ kind: 'file', name: f.name, path: normTarget + '/' + f.name })),
-            ];
-
-            let hlIndex = 0;
-            let visibleItems = [];
-
-            const paintList = () => {
-              const q = searchInput.value.trim().toLowerCase();
-              visibleItems = q ? allItems.filter((it) => it.kind !== 'up' && it.name.toLowerCase().includes(q)) : allItems;
-              if (hlIndex >= visibleItems.length) hlIndex = Math.max(0, visibleItems.length - 1);
-              list.textContent = '';
-
-              if (visibleItems.length === 0) {
-                const empty = doc.createElement('div');
-                empty.className = 'beauty-fnav-drop-empty';
-                empty.textContent = '无匹配文件或目录';
-                list.appendChild(empty);
-                return;
-              }
-
-              visibleItems.forEach((it, idx) => {
-                const row = doc.createElement('button');
-                row.type = 'button';
-                row.className = 'beauty-fnav-drop-item';
-                if (idx === hlIndex) row.setAttribute('data-hl', '1');
-                if (it.kind === 'file' && normSlash(it.path) === normSlash(state.fullPath)) row.setAttribute('data-active', '1');
-                row.appendChild(iconNode(it.name, it.kind !== 'file'));
-                const name = doc.createElement('span');
-                name.className = 'beauty-fnav-drop-name';
-                name.textContent = it.name;
-                row.appendChild(name);
-                if (it.kind === 'dir') {
-                  const chev = doc.createElement('span');
-                  chev.className = 'beauty-fnav-drop-chev';
-                  chev.textContent = '›';
-                  row.appendChild(chev);
-                }
-                row.addEventListener('click', (e) => {
-                  e.stopPropagation();
-                  if (it.kind === 'file') {
-                    openWithFade(state.preview, sessionId, it.path);
-                    closeDrop();
-                  } else {
-                    renderDir(it.path);
-                  }
-                });
-                list.appendChild(row);
-              });
-            };
-
-            searchInput.addEventListener('input', () => {
-              hlIndex = 0;
-              paintList();
-            });
-            searchInput.addEventListener('keydown', (e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (visibleItems.length) {
-                  hlIndex = (hlIndex + 1) % visibleItems.length;
-                  paintList();
-                }
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (visibleItems.length) {
-                  hlIndex = (hlIndex - 1 + visibleItems.length) % visibleItems.length;
-                  paintList();
-                }
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                const it = visibleItems[hlIndex];
-                if (!it) return;
-                if (it.kind === 'file') {
-                  openWithFade(state.preview, sessionId, it.path);
-                  closeDrop();
-                } else {
-                  renderDir(it.path);
-                }
-              } else if (e.key === 'Backspace' && !searchInput.value && parentDir) {
-                e.preventDefault();
-                renderDir(parentDir);
-              }
-            });
-
-            paintList();
-            requestAnimationFrame(() => {
-              if (searchInput.isConnected) searchInput.focus();
-            });
-          };
-
-          renderDir(dirPath);
-        };
-
         const resolvePaths = (rawPath, cwd) => {
           const clean = normSlash(rawPath);
           if (!clean) return { fullPath: '', relPath: '', parts: [] };
@@ -10131,118 +9727,6 @@ const menuMotion = {
           if (cwd && fullPath.startsWith(cwd + '/')) relPath = fullPath.slice(cwd.length + 1);
           const parts = relPath.split('/').filter(Boolean);
           return { fullPath, relPath, parts };
-        };
-
-        const syncScrub = (strip, scrub, thumb) => {
-          const cw = strip.clientWidth;
-          const sw = strip.scrollWidth;
-          const sl = strip.scrollLeft;
-          strip.setAttribute('data-fade-left', sl > 4 ? '1' : '0');
-          strip.setAttribute('data-fade-right', sw - cw - sl > 4 ? '1' : '0');
-          if (sw <= cw + 2) {
-            scrub.setAttribute('data-overflow', '0');
-            return;
-          }
-          scrub.setAttribute('data-overflow', '1');
-          const trackW = scrub.clientWidth || cw;
-          const thumbW = Math.max(28, Math.round((cw / sw) * trackW));
-          const maxScroll = Math.max(1, sw - cw);
-          const maxX = Math.max(0, trackW - thumbW);
-          const x = Math.round((sl / maxScroll) * maxX);
-          thumb.style.width = thumbW + 'px';
-          thumb.style.transform = 'translate3d(' + x + 'px, 0, 0)';
-        };
-
-        const renderStripChips = (hostState) => {
-          const { preview, strip, scrub, thumb, orderBtn, countEl, scopePill, rawFiles, fullPath, scopeDir, sessionId } = hostState;
-          const order = configApi.get('fileNavOrder', 'active-first');
-          orderBtn.textContent = order === 'active-first' ? '置顶' : '原序';
-          scopePill.textContent = normSlash(scopeDir).split('/').pop() || '根目录';
-          countEl.textContent = rawFiles.length + ' 文件';
-
-          const sorted = rawFiles.slice().sort((a, b) => byNatural.compare(a.relPath, b.relPath));
-          if (order === 'active-first' && fullPath) {
-            const normActive = normSlash(fullPath);
-            const idx = sorted.findIndex((f) => normSlash(f.fullPath) === normActive);
-            if (idx > 0) {
-              const [activeItem] = sorted.splice(idx, 1);
-              sorted.unshift(activeItem);
-            }
-          }
-
-          /* FLIP First: record previous chip positions before reorder so active-first glides smoothly */
-          const prevLefts = new Map();
-          const reduced = prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off';
-          if (!reduced) {
-            for (const oldChip of strip.querySelectorAll('.beauty-fnav-chip[data-path]')) {
-              prevLefts.set(oldChip.getAttribute('data-path'), oldChip.getBoundingClientRect().left);
-            }
-          }
-
-          const frag = doc.createDocumentFragment();
-          let activeChip = null;
-          for (const f of sorted) {
-            const chip = doc.createElement('button');
-            chip.type = 'button';
-            chip.className = 'beauty-fnav-chip';
-            const normP = normSlash(f.fullPath);
-            chip.setAttribute('data-path', normP);
-            const isActive = normP === normSlash(fullPath);
-            if (isActive) {
-              chip.setAttribute('data-active', '1');
-              activeChip = chip;
-            }
-            chip.title = f.relPath + '（左键当前页热切换 · 右键新标签打开）';
-            chip.appendChild(iconNode(f.name, false));
-            const slash = f.relPath.lastIndexOf('/');
-            if (slash > 0) {
-              const dirSpan = doc.createElement('span');
-              dirSpan.className = 'beauty-fnav-dir';
-              dirSpan.textContent = f.relPath.slice(0, slash + 1);
-              chip.appendChild(dirSpan);
-            }
-            const nameSpan = doc.createElement('span');
-            nameSpan.className = 'beauty-fnav-name';
-            nameSpan.textContent = f.name;
-            chip.appendChild(nameSpan);
-            chip.addEventListener('click', () => openWithFade(preview, sessionId, f.fullPath, { newTab: false }));
-            chip.addEventListener('contextmenu', (ev) => {
-              ev.preventDefault();
-              ev.stopPropagation();
-              openChipContextMenu(ev.clientX, ev.clientY, preview, sessionId, f);
-            });
-            frag.appendChild(chip);
-          }
-          strip.textContent = '';
-          strip.appendChild(frag);
-
-          requestAnimationFrame(() => {
-            if (!strip.isConnected) return;
-            if (activeChip && order === 'natural' && typeof activeChip.scrollIntoView === 'function') {
-              activeChip.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', inline: 'nearest', block: 'nearest' });
-            } else if (order === 'active-first') {
-              strip.scrollLeft = 0;
-            }
-            if (!reduced && prevLefts.size > 0) {
-              const slideDur = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-slide')) || 145;
-              const flipDur = Math.max(160, Math.round(slideDur * 1.55));
-              for (const chip of strip.querySelectorAll('.beauty-fnav-chip[data-path]')) {
-                const oldL = prevLefts.get(chip.getAttribute('data-path'));
-                if (oldL === undefined) continue;
-                const dx = Math.round(oldL - chip.getBoundingClientRect().left);
-                if (Math.abs(dx) > 1 && Math.abs(dx) < 900 && typeof chip.animate === 'function') {
-                  chip.animate(
-                    [
-                      { transform: 'translate3d(' + dx + 'px, 0, 0)' },
-                      { transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    { duration: flipDur, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-                  );
-                }
-              }
-            }
-            syncScrub(strip, scrub, thumb);
-          });
         };
 
         const syncPreview = (preview) => {
@@ -10265,150 +9749,24 @@ const menuMotion = {
             crumbs.className = 'beauty-fnav-crumbs';
             crumbs.setAttribute('data-beautify-owned', '');
             header.prepend(crumbs);
-
-            const stripWrap = doc.createElement('div');
-            stripWrap.className = 'beauty-fnav-strip-wrap';
-            stripWrap.setAttribute('data-beautify-owned', '');
-            stripWrap.hidden = !stripEnabled();
-
-            const stripRow = doc.createElement('div');
-            stripRow.className = 'beauty-fnav-strip-row';
-            const scopePill = doc.createElement('button');
-            scopePill.type = 'button';
-            scopePill.className = 'beauty-fnav-scope-pill';
-            const strip = doc.createElement('div');
-            strip.className = 'beauty-fnav-strip';
-            const countEl = doc.createElement('span');
-            countEl.className = 'beauty-fnav-count';
-            const orderBtn = doc.createElement('button');
-            orderBtn.type = 'button';
-            orderBtn.className = 'beauty-fnav-order-btn';
-            orderBtn.title = '切换文件排列顺序';
-
-            stripRow.append(scopePill, strip, countEl, orderBtn);
-            stripWrap.appendChild(stripRow);
-
-            const scrub = doc.createElement('div');
-            scrub.className = 'beauty-fnav-scrub';
-            scrub.setAttribute('data-overflow', '0');
-            const track = doc.createElement('div');
-            track.className = 'beauty-fnav-scrub-track';
-            const thumb = doc.createElement('div');
-            thumb.className = 'beauty-fnav-scrub-thumb';
-            track.appendChild(thumb);
-            scrub.appendChild(track);
-            stripWrap.appendChild(scrub);
-
-            header.after(stripWrap);
-
-            hostState = {
-              preview,
-              header,
-              crumbs,
-              stripWrap,
-              scopePill,
-              strip,
-              countEl,
-              orderBtn,
-              scrub,
-              thumb,
-              rawFiles: [],
-              fullPath: '',
-              scopeDir: '',
-              sessionId,
-              reqId: 0,
-              ro: null,
-            };
+            hostState = { preview, header, crumbs, fullPath: '', sessionId };
             hosts.set(preview, hostState);
-
-            strip.addEventListener('scroll', () => syncScrub(strip, scrub, thumb), { passive: true });
-            strip.addEventListener(
-              'wheel',
-              (e) => {
-                if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && strip.scrollWidth > strip.clientWidth) {
-                  e.preventDefault();
-                  strip.scrollLeft += e.deltaY;
-                }
-              },
-              { passive: false },
-            );
-
-            const scrubToClientX = (clientX) => {
-              const rect = scrub.getBoundingClientRect();
-              const ratio = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
-              strip.scrollLeft = ratio * Math.max(0, strip.scrollWidth - strip.clientWidth);
-            };
-            scrub.addEventListener('pointerdown', (e) => {
-              e.preventDefault();
-              scrubToClientX(e.clientX);
-              if (scrub.setPointerCapture) {
-                try { scrub.setPointerCapture(e.pointerId); } catch (_) {}
-              }
-              const onMove = (ev) => scrubToClientX(ev.clientX);
-              const onUp = () => {
-                scrub.removeEventListener('pointermove', onMove);
-                scrub.removeEventListener('pointerup', onUp);
-                scrub.removeEventListener('pointercancel', onUp);
-              };
-              scrub.addEventListener('pointermove', onMove);
-              scrub.addEventListener('pointerup', onUp);
-              scrub.addEventListener('pointercancel', onUp);
-            });
-
-            orderBtn.addEventListener('click', () => {
-              const cur = configApi.get('fileNavOrder', 'active-first');
-              configApi.set('fileNavOrder', cur === 'active-first' ? 'natural' : 'active-first');
-            });
-
-            scopePill.addEventListener('click', (e) => {
-              e.stopPropagation();
-              openDirDropdown(scopePill, hostState.scopeDir || cwd, hostState, async (nextDir) => {
-                hostState.scopeDir = nextDir;
-                const myReq = ++hostState.reqId;
-                const listed = await filesApi.listFilesRecursive(hostState.sessionId, nextDir);
-                if (!preview.isConnected || hostState.reqId !== myReq) return;
-                hostState.rawFiles = listed.files;
-                renderStripChips(hostState);
-              });
-            });
-
-            if (typeof ResizeObserver === 'function') {
-              hostState.ro = new ResizeObserver(() => syncScrub(strip, scrub, thumb));
-              hostState.ro.observe(strip);
-            }
           }
 
           if (hostState.fullPath === fullPath && hostState.sessionId === sessionId) return;
           hostState.fullPath = fullPath;
           hostState.sessionId = sessionId;
 
-          const parentDir = fullPath.includes('/') ? fullPath.slice(0, fullPath.lastIndexOf('/')) : cwd;
-          if (!hostState.scopeDir) hostState.scopeDir = parentDir || cwd;
-
-          // Render breadcrumbs
           hostState.crumbs.textContent = '';
           const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
-          const rootBtn = doc.createElement('button');
-          rootBtn.type = 'button';
+          const rootBtn = doc.createElement('span');
           rootBtn.className = 'beauty-fnav-crumb';
           rootBtn.appendChild(iconNode(rootLabel, true));
           const rootTxt = doc.createElement('span');
           rootTxt.textContent = rootLabel;
           rootBtn.appendChild(rootTxt);
-          rootBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openDirDropdown(rootBtn, cwd || parentDir, hostState, async (nextDir) => {
-              hostState.scopeDir = nextDir;
-              const myReq = ++hostState.reqId;
-              const listed = await filesApi.listFilesRecursive(hostState.sessionId, nextDir);
-              if (!preview.isConnected || hostState.reqId !== myReq) return;
-              hostState.rawFiles = listed.files;
-              renderStripChips(hostState);
-            });
-          });
           hostState.crumbs.appendChild(rootBtn);
 
-          let acc = cwd || '';
           parts.forEach((seg, idx) => {
             const sep = doc.createElement('span');
             sep.className = 'beauty-fnav-sep';
@@ -10416,42 +9774,14 @@ const menuMotion = {
             hostState.crumbs.appendChild(sep);
 
             const isLast = idx === parts.length - 1;
-            acc = acc ? acc + '/' + seg : seg;
-            const segDir = isLast ? parentDir : acc;
-            const btn = doc.createElement('button');
-            btn.type = 'button';
+            const btn = doc.createElement('span');
             btn.className = 'beauty-fnav-crumb';
             if (isLast) btn.setAttribute('data-current', '1');
             btn.appendChild(iconNode(seg, !isLast));
             const txt = doc.createElement('span');
             txt.textContent = seg;
             btn.appendChild(txt);
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              openDirDropdown(btn, segDir, hostState, async (nextDir) => {
-                hostState.scopeDir = nextDir;
-                const myReq = ++hostState.reqId;
-                const listed = await filesApi.listFilesRecursive(hostState.sessionId, nextDir);
-                if (!preview.isConnected || hostState.reqId !== myReq) return;
-                hostState.rawFiles = listed.files;
-                renderStripChips(hostState);
-              });
-            });
             hostState.crumbs.appendChild(btn);
-          });
-
-          if (!stripEnabled()) {
-            hostState.stripWrap.hidden = true;
-            return;
-          }
-          hostState.stripWrap.hidden = false;
-          const myReq = ++hostState.reqId;
-          requestAnimationFrame(async () => {
-            if (!preview.isConnected || hostState.reqId !== myReq) return;
-            const listed = await filesApi.listFilesRecursive(sessionId, hostState.scopeDir);
-            if (!preview.isConnected || hostState.reqId !== myReq) return;
-            hostState.rawFiles = listed.files;
-            renderStripChips(hostState);
           });
         };
 
@@ -10492,61 +9822,13 @@ const menuMotion = {
         mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
         scanAll();
 
-        env.on(window, NS + ':reload', async (e) => {
-          const k = e.detail && e.detail.key;
-          if (k === 'fileNavOrder') {
-            for (const st of hosts.values()) {
-              if (st.preview.isConnected && stripEnabled()) renderStripChips(st);
-            }
-          } else if (k === 'fileNavStrip') {
-            const on = stripEnabled();
-            const filesApi = window.__dshBeautifyFiles;
-            for (const st of hosts.values()) {
-              if (!st.preview.isConnected) continue;
-              st.stripWrap.hidden = !on;
-              if (on && filesApi && st.sessionId) {
-                const myReq = ++st.reqId;
-                const listed = await filesApi.listFilesRecursive(st.sessionId, st.scopeDir);
-                if (st.preview.isConnected && st.reqId === myReq) {
-                  st.rawFiles = listed.files;
-                  renderStripChips(st);
-                }
-              }
-            }
-          }
-        });
-        env.on(
-          doc,
-          'pointerdown',
-          (e) => {
-            if (activeDrop && e.target && !activeDrop.contains(e.target)) closeDrop();
-            if (activeCtx && e.target && !activeCtx.contains(e.target)) closeCtx();
-          },
-          true,
-        );
-        env.on(
-          doc,
-          'keydown',
-          (e) => {
-            if (e.key === 'Escape') {
-              if (activeDrop) closeDrop();
-              if (activeCtx) closeCtx();
-            }
-          },
-          true,
-        );
-
         env.dispose(() => {
           mo.disconnect();
           if (rafId) cancelAnimationFrame(rafId);
-          closeDrop();
-          closeCtx();
           iconCache.clear();
           for (const st of hosts.values()) {
-            if (st.ro) st.ro.disconnect();
             if (st.header && st.header.isConnected) st.header.removeAttribute('data-beauty-fnav-host');
             if (st.crumbs && st.crumbs.parentNode) st.crumbs.remove();
-            if (st.stripWrap && st.stripWrap.parentNode) st.stripWrap.remove();
           }
           hosts.clear();
         });

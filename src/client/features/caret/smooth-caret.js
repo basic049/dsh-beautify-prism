@@ -43,7 +43,12 @@
         const EDITABLE =
           'textarea, input[type="text"], input[type="search"], input:not([type]), ' +
           '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
-        const isEditable = (n) => !!n && n.nodeType === 1 && n.matches && n.matches(EDITABLE);
+        const isEditable = (n) =>
+          !!n &&
+          n.nodeType === 1 &&
+          n.matches &&
+          n.matches(EDITABLE) &&
+          !(n.closest && n.closest('.beauty-page-root'));
 
         /* ---------------------------------------------------------------- measurement ---- */
         const { contentOrigin, metricsFor, rectInField, okRect, blockOf, rectInRich, clipBox } = createCaretGeometry(doc, mirror);

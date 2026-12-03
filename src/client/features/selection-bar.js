@@ -15,6 +15,38 @@
             '  opacity: 0 !important;',
             '  pointer-events: none !important;',
             '}',
+            'html[data-beautify-selection-bar="1"] ::selection {',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
+            '  color: inherit;',
+            '}',
+            'html[data-beautify-selection-bar="1"] body[data-ds-dark-theme] ::selection {',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 30%, transparent);',
+            '  color: #ffffff;',
+            '}',
+            '.beauty-sel-glow-layer {',
+            '  position: fixed;',
+            '  inset: 0;',
+            '  pointer-events: none;',
+            '  z-index: 2147481990;',
+            '}',
+            '@keyframes beauty-sel-pill-in {',
+            '  from { opacity: 0; transform: scale(0.965); }',
+            '  to   { opacity: 1; transform: scale(1); }',
+            '}',
+            '.beauty-sel-pill {',
+            '  position: fixed;',
+            '  border-radius: 5px;',
+            '  corner-shape: round !important;',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 16%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 26%, transparent);',
+            '  transform-origin: center;',
+            '  animation: beauty-sel-pill-in var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
+            '  will-change: transform, opacity;',
+            '}',
+            'body[data-ds-dark-theme] .beauty-sel-pill {',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 20%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 32%, transparent);',
+            '}',
             '.beauty-sel-bar {',
             '  position: fixed;',
             '  z-index: 2147482000;',
@@ -74,7 +106,7 @@
             '  background: var(--b-agy-line, rgba(15, 23, 42, 0.1));',
             '}',
             '@media (prefers-reduced-motion: reduce) {',
-            '  .beauty-sel-bar { animation: none !important; }',
+            '  .beauty-sel-bar, .beauty-sel-pill { animation: none !important; }',
             '  .beauty-sel-btn { transition-duration: 1ms !important; transform: none !important; }',
             '}',
           ].join('\n'),
@@ -82,16 +114,50 @@
         );
 
         let bar = null;
+        let glowLayer = null;
         let currentKey = '';
         let checkTimer = 0;
         let copyTimer = 0;
         let isDragging = false;
+
+        const clearGlow = () => {
+          if (glowLayer && glowLayer.parentNode) glowLayer.remove();
+          glowLayer = null;
+        };
+
+        const paintRoundedGlow = (range) => {
+          clearGlow();
+          if (!range || prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
+          const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
+          if (!rects.length || rects.length > 48) return;
+          const layer = doc.createElement('div');
+          layer.className = 'beauty-sel-glow-layer';
+          layer.setAttribute('data-beautify-owned', '');
+          layer.setAttribute('aria-hidden', 'true');
+          let count = 0;
+          for (const r of rects) {
+            if (r.width < 2 || r.height < 6) continue;
+            const pill = doc.createElement('div');
+            pill.className = 'beauty-sel-pill';
+            pill.style.left = Math.round(r.left - 2) + 'px';
+            pill.style.top = Math.round(r.top - 1) + 'px';
+            pill.style.width = Math.round(r.width + 4) + 'px';
+            pill.style.height = Math.round(r.height + 2) + 'px';
+            layer.appendChild(pill);
+            count++;
+          }
+          if (count > 0) {
+            doc.body.appendChild(layer);
+            glowLayer = layer;
+          }
+        };
 
         const hideBar = () => {
           if (copyTimer) {
             clearTimeout(copyTimer);
             copyTimer = 0;
           }
+          clearGlow();
           if (bar && bar.parentNode) bar.remove();
           bar = null;
           currentKey = '';
@@ -292,6 +358,7 @@
           if (inChat && !anchorEl.closest('[data-composer-card]')) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
+            paintRoundedGlow(range);
             showBar('chat:' + text, rect, [
               {
                 label: '引用',
@@ -333,6 +400,7 @@
           if (sidebarFile) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
+            paintRoundedGlow(range);
             showBar('file:' + sidebarFile + ':' + text, rect, [
               {
                 label: '引用',

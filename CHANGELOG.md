@@ -2,6 +2,14 @@
 
 > `0.x.y` versions are public beta releases; `1.0.0` will mark the first stable release.
 
+## v0.1.1 (2026-12-03)
+
+### Fixed & Polished
+- **Simplified File Breadcrumbs**: Removed the redundant horizontal file strip & extra directory popup triggers from `sidebar-file-nav` so clicking files never spawns unwanted sidebar sub-views.
+- **Settings Page Caret & Font Selectors**: Excluded `.beauty-page-root` inputs from `smooth-caret` so scrolling the settings page never leaves a floating caret behind; replaced free-text font family inputs with clean `<select>` dropdown presets.
+- **Effort Slider Keep-Open & Nebula FX**: Added capture-phase event guards + automatic keep-open recovery when switching reasoning effort levels, and restored the purple nebula & 22-star dust particle effects at the highest tier while keeping the circular white knob (`corner-shape: round`).
+- **Rounded Text Selection & Glow Animation**: Replaced sharp native selection boxes with soft translucent accent `::selection` plus a GPU-animated rounded highlight layer (`.beauty-sel-pill`).
+
 ## v0.1.0 (2026-12-03)
 
 ### Highlights

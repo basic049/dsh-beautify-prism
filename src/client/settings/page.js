@@ -344,26 +344,52 @@
       hostFontSlider(row(gType, '代码字号', '代码块与行内代码字号 (10–16 px)'), 'code', 10, 16, 11);
       hostFontSlider(row(gType, '终端字号', '侧边栏与内嵌终端字号 (10–20 px)'), 'terminal', 10, 20, 13);
 
+      const FONT_PRESETS = {
+        text: [
+          { value: '', label: '官方默认字体' },
+          { value: '"PingFang SC", "Microsoft YaHei", system-ui, sans-serif', label: '苹方 / 微软雅黑（清晰中文）' },
+          { value: '"Inter", "PingFang SC", system-ui, sans-serif', label: 'Inter + 系统中文' },
+          { value: '"Noto Sans SC", "HarmonyOS Sans SC", sans-serif', label: '思源黑体 / 鸿蒙黑体' },
+          { value: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif', label: '系统原生无衬线' },
+        ],
+        code: [
+          { value: '', label: '官方默认等宽字体' },
+          { value: '"JetBrains Mono", "Cascadia Code", Consolas, monospace', label: 'JetBrains Mono' },
+          { value: '"Cascadia Code", "Fira Code", Consolas, monospace', label: 'Cascadia Code' },
+          { value: '"Fira Code", "JetBrains Mono", monospace', label: 'Fira Code' },
+          { value: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', label: '系统默认等宽' },
+        ],
+        terminal: [
+          { value: '', label: '官方默认终端字体' },
+          { value: '"Cascadia Mono", "JetBrains Mono", Consolas, monospace', label: 'Cascadia Mono' },
+          { value: '"JetBrains Mono", Consolas, monospace', label: 'JetBrains Mono' },
+          { value: 'Consolas, "Courier New", monospace', label: 'Consolas' },
+        ],
+      };
+
       const hostFontFamily = (line, role) => {
-        const wrap = addEl('div', { class: 'beauty-text-wrap' }, line);
-        const input = addEl('input', { class: 'beauty-text-input', type: 'text', placeholder: '默认字体' }, wrap);
+        const select = addEl('select', { class: 'beauty-select', 'aria-label': line.querySelector('.beauty-row-label')?.textContent || role }, line);
+        const presets = FONT_PRESETS[role] || FONT_PRESETS.text;
+        for (const opt of presets) {
+          addEl('option', { value: opt.value, text: opt.label }, select);
+        }
         const paint = () => {
-          const ff = window.__dshBeautifyTheme ? window.__dshBeautifyTheme.get().fontFamilies[role] : '';
-          if (doc.activeElement !== input) input.value = ff || '';
-        };
-        const commit = () => {
-          if (window.__dshBeautifyTheme) window.__dshBeautifyTheme.setFontFamily(role, input.value.trim());
+          const ff = (window.__dshBeautifyTheme ? window.__dshBeautifyTheme.get().fontFamilies[role] : '') || '';
+          const has = Array.from(select.options).some((o) => o.value === ff);
+          if (!has && ff) {
+            addEl('option', { value: ff, text: '自定义：' + ff }, select);
+          }
+          select.value = ff;
         };
         paint();
-        listen(input, 'keydown', (e) => {
-          if (e.key === 'Enter') { commit(); input.blur(); }
+        listen(select, 'change', () => {
+          if (window.__dshBeautifyTheme) window.__dshBeautifyTheme.setFontFamily(role, select.value);
         });
-        listen(input, 'blur', commit);
         syncers.push(paint);
       };
-      hostFontFamily(row(gType, '正文字体', '留空恢复官方默认无衬线字体'), 'text');
-      hostFontFamily(row(gType, '代码字体', '如 JetBrains Mono, Fira Code'), 'code');
-      hostFontFamily(row(gType, '终端字体', '终端等宽字体族'), 'terminal');
+      hostFontFamily(row(gType, '正文字体', '选择对话正文与界面字体'), 'text');
+      hostFontFamily(row(gType, '代码字体', '选择代码块与行内代码字体'), 'code');
+      hostFontFamily(row(gType, '终端字体', '选择内嵌终端等宽字体'), 'terminal');
 
       const gSurface = group(pApp, '界面外观与光效', '调整输入框样式、高光细节、侧栏样式和浮层透明度。');
       switchFor(row(gSurface, '输入框布局与质感', '优化输入框外观、底部工具栏排版和按钮样式'), 'agy-shell', true);
@@ -457,12 +483,7 @@
       const gNav = group(pInt, '文件与侧边栏', '控制对话文件预览方式和右侧边栏文件导航。');
       switchFor(row(gNav, '对话流文件优先展开预览', '点击工具行中的文件名先展开下方预览栏，并在预览栏最右侧提供「侧边栏」按钮；思考流中的引用文件保持直接打开侧边栏'), 'file-preview-first', true);
       switchFor(row(gNav, '隐藏侧边栏默认开始页', '通过文件或代码审查打开右侧边栏时自动关闭默认的「开始」标签页；仍可通过右上角手动打开开始页'), 'sidebar-no-guide', true);
-      switchFor(row(gNav, '右侧边栏 IDE 文件导航', '隐藏原生「显示文件树」，改为顶部可点击路径面包屑与可搜索目录弹窗'), 'sidebar-file-nav', true);
-      switchFor(row(gNav, '横向文件切换条与进度条', '在文件预览顶部下方展开当前目录及子目录的横向文件切换条（默认关闭，按需开启）'), 'fileNavStrip', false);
-      segmented(row(gNav, '横向文件列表顺序', '控制打开文件时，当前文件默认排在最前面还是保持原目录顺序'), 'fileNavOrder', [
-        { value: 'active-first', label: '当前文件置顶' },
-        { value: 'natural', label: '保持原顺序' },
-      ], 'active-first');
+      switchFor(row(gNav, '右侧边栏文件路径导航', '隐藏原生「显示文件树」，改为顶部可点击路径面包屑'), 'sidebar-file-nav', true);
 
       /* ---- Tab 3: 光标与动效 ------------------------------------------------------- */
       const pMot = panels.get('motion');

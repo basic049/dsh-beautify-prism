@@ -81,15 +81,18 @@
             '}',
             '.ces-track:active .ces-knob { transform: scale(1.08); }',
             '.ces-inline[data-energy="1"] .ces-track {',
-            '  box-shadow: 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
+            '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  display: none !important;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
+            '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
             '}',
             '.ces-stars {',
-            '  display: none !important;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; transition: opacity 0.2s ease;',
             '}',
             '.ces-star {',
             '  position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; pointer-events: none;',
@@ -145,7 +148,7 @@
           }
           return rgbOf(mixColor(COLOR_VIOLET, COLOR_DEEP, (t - ENERGY_END) / (1 - ENERGY_END)));
         };
-        const fillBackgroundFor = () => 'var(--b-accent, #4f8dff)';
+        const fillBackgroundFor = (pct) => 'linear-gradient(90deg, ' + rgbOf(COLOR_BLUE) + ', ' + fillColorFor(pct) + ')';
         const energyFor = (pct) => clamp01((clamp01(pct) - ENERGY_START) / (1 - ENERGY_START));
         const speedFor = (pct) => Math.min(2, Math.max(0.55, 3 * clamp01(pct) - 1));
         const starLayerOpacityFor = (pct) => 0.6 + 0.4 * energyFor(pct);
@@ -159,7 +162,7 @@
           return false;
         };
         const valueColorFor = (pct, level) =>
-          isOffLevel(level) ? '' : 'var(--b-accent, #4f8dff)';
+          isOffLevel(level) ? '' : rgbOf(mixColor(COLOR_BLUE, COLOR_TEXT_VIOLET, energyFor(pct)));
         const knobOffsetOf = (pct) => {
           const t = Math.round(clamp01(pct) * 10000) / 10000;
           return 'calc(' + KNOB_RADIUS + 'px + ' + t + ' * (100% - ' + KNOB_RADIUS * 2 + 'px))';
@@ -217,6 +220,30 @@
             m.a = 0;
           }
           return m;
+        };
+
+        /* Capture-phase guard so clicks/drags inside .ces-wrap never trigger host outside-click menu dismissal. */
+        for (const evType of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+          env.on(
+            doc,
+            evType,
+            (e) => {
+              if (e.target && e.target.closest && e.target.closest('.ces-wrap')) {
+                e.stopPropagation();
+              }
+            },
+            true,
+          );
+        }
+
+        const reopenMenuIfDismissed = (triggerAnchor) => {
+          setTimeout(() => {
+            if (doc.querySelector('[class*="_9r0rkG_menu"]')) return;
+            const btn =
+              (triggerAnchor && triggerAnchor.isConnected && triggerAnchor) ||
+              doc.querySelector('[data-composer-card] button[aria-haspopup="menu"]');
+            if (btn) btn.click();
+          }, 40);
         };
 
         const levelsCache = { key: null, efforts: [] };
@@ -419,7 +446,12 @@
                 busyTimer = 0;
                 if (menu.isConnected) menu.removeAttribute('data-beauty-effort-committing');
               }, 450);
-              if (api && typeof api.selectEffort === 'function') api.selectEffort(chosen.id);
+              if (api && typeof api.selectEffort === 'function') {
+                const triggerBtn = doc.querySelector('[data-composer-card] button[aria-haspopup="menu"][aria-expanded="true"]') ||
+                  doc.querySelector('[data-composer-card] button[aria-haspopup="menu"]');
+                api.selectEffort(chosen.id);
+                reopenMenuIfDismissed(triggerBtn);
+              }
             };
             if (commitTimer) {
               clearTimeout(commitTimer);
