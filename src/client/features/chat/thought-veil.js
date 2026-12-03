@@ -1,7 +1,7 @@
 /* features/chat/thought-veil.js — Neutral editorial veil & hairline rail for reasoning blocks */
     const thoughtVeil = {
       id: 'thought-veil',
-      title: '思考流面纱',
+      title: '思考块样式',
       defaultOn: true,
       setup(env) {
         const doc = document;

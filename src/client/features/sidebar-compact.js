@@ -1,7 +1,7 @@
 /* features/sidebar-compact.js — obsidian-prism sidebar rhythm, calm hover & smooth active pill */
     const sidebarCompact = {
       id: 'sidebar-compact',
-      title: '侧栏紧凑排版与柔和切换',
+      title: '左侧边栏样式',
       defaultOn: true,
       setup(env) {
         const doc = document;

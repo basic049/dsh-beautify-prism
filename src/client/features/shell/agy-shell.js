@@ -1,7 +1,7 @@
 /* features/shell/agy-shell.js — agy surface treatment & composer row rearrangement */
     const agyShell = {
       id: 'agy-shell',
-      title: 'agy 质感',
+      title: '输入框布局与质感',
       defaultOn: true,
       setup(env) {
         document.documentElement.setAttribute('data-beautify-agy', '1');

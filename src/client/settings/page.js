@@ -248,12 +248,12 @@
       /* ---- Tab 1: 外观与材质 ------------------------------------------------------- */
       const pApp = panels.get('appearance');
 
-      const gScheme = group(pApp, '主题与配色', '默认启用曜石深黑（obsidian-prism），可随时切换至瓷感浅白或跟随官方设置。');
+      const gScheme = group(pApp, '主题与配色', '选择界面配色，默认深黑，可随时切换为浅白或跟随原版。');
       const schemeWrap = addEl('div', { class: 'beauty-scheme-grid', role: 'radiogroup', 'aria-label': '配色方案' }, gScheme);
       const SCHEMES = [
-        { id: 'obsidian', name: '曜石深黑', desc: '默认 · 深邃低噪', bg: '#0E0E11', sb: '#09090B', fg: '#F2F4F8' },
-        { id: 'porcelain', name: '瓷感浅白', desc: '通透 · 瓷白表面', bg: '#FFFFFF', sb: '#F3F6FA', fg: '#0F172A' },
-        { id: 'host', name: '跟随官方', desc: '保留宿主原版配色', bg: 'linear-gradient(135deg,#0E0E11 50%,#FFFFFF 50%)', sb: '#1e293b', fg: '#94a3b8' },
+        { id: 'obsidian', name: '深黑', desc: '默认 · 深色低噪', bg: '#0E0E11', sb: '#09090B', fg: '#F2F4F8' },
+        { id: 'porcelain', name: '浅白', desc: '简洁浅色界面', bg: '#FFFFFF', sb: '#F3F6FA', fg: '#0F172A' },
+        { id: 'host', name: '跟随原版', desc: '使用软件默认配色', bg: 'linear-gradient(135deg,#0E0E11 50%,#FFFFFF 50%)', sb: '#1e293b', fg: '#94a3b8' },
       ];
       const paintSchemes = () => {
         const cur = configApi.get('colorScheme', 'obsidian');
@@ -317,7 +317,7 @@
       syncers.push(paintHostTheme);
       swatches(row(gScheme, '强调色', '驱动光标、开关、侧栏发光条与焦点环'), 'palette', DEFAULT_PALETTE);
 
-      const gType = group(pApp, '字体与排版（已接管通用设置）', '直接读写宿主官方正文字号、代码字号、终端字号与字体族。');
+      const gType = group(pApp, '字体与字号', '调整正文、代码和终端的字号与字体。');
       const hostFontSlider = (line, role, min, max, fallback) => {
         const wrap = addEl('div', { class: 'beauty-slide' }, line);
         const input = addEl('input', { type: 'range', min, max, step: 1 }, wrap);
@@ -365,15 +365,15 @@
       hostFontFamily(row(gType, '代码字体', '如 JetBrains Mono, Fira Code'), 'code');
       hostFontFamily(row(gType, '终端字体', '终端等宽字体族'), 'terminal');
 
-      const gSurface = group(pApp, '壳层、材质与光效', '控制输入框玻璃质感、棱镜光学微光效与侧栏悬浮胶囊。');
-      switchFor(row(gSurface, 'agy 质感', '输入框材质、胶囊底座与底部栏重排'), 'agy-shell', true);
-      switchFor(row(gSurface, '棱镜光学微光效', '输入框顶部高光棱线、指针微光晕与浮层斜角高光'), 'prism-lighting', true);
-      switchFor(row(gSurface, '侧栏紧凑排版与柔和切换', '左侧会话列表细发光指示条、悬浮过渡与无闪烁平滑选中'), 'sidebar-compact', true);
-      switchFor(row(gSurface, '新会话 Studio 首页', '为新会话首页注入柔和环境微光、排版层次与卡片质感'), 'home-hero', true);
+      const gSurface = group(pApp, '界面外观与光效', '调整输入框样式、高光细节、侧栏样式和浮层透明度。');
+      switchFor(row(gSurface, '输入框布局与质感', '优化输入框外观、底部工具栏排版和按钮样式'), 'agy-shell', true);
+      switchFor(row(gSurface, '边框高光与微光效', '输入框顶部细高光、悬停光晕和卡片高光'), 'prism-lighting', true);
+      switchFor(row(gSurface, '左侧边栏样式', '优化会话列表间距、选中指示条与平滑切换'), 'sidebar-compact', true);
+      switchFor(row(gSurface, '新会话首页美化', '为新会话页添加柔和背景光和简洁标题排版'), 'home-hero', true);
       slider(row(gSurface, '浮层不透明度', '100% 为实色，低值透出底层内容'), 'surfaceAlpha', 40, 100, 1, 88, (v) => v + '%');
       slider(row(gSurface, '浮层磨砂', '0 为无模糊，数值越大毛玻璃越强'), 'surfaceBlur', 0, 30, 1, 10, (v) => (v > 0 ? v + ' px' : '关闭'));
 
-      const gHostChat = group(pApp, '工作步骤与对话显示（已接管通用设置）', '直接接管宿主官方的工作步骤展示、收起时机、收起后显示的回复、显示代码工作视图、链接打开与性能用量。');
+      const gHostChat = group(pApp, '工作步骤与对话显示', '控制工作步骤展开方式、代码视图、链接打开与用量显示。');
       const hostSegmented = (line, field, options, fallback) => {
         const seg = addEl('div', { class: 'beauty-seg', role: 'radiogroup' }, line);
         const paint = () => {
@@ -431,30 +431,30 @@
         { value: 'detailed', label: '详细' },
       ], 'detailed');
 
-      const gChat = group(pApp, '对话流体验与性能优化', '思考块视觉面纱、工作流卡片微动效、新消息入场与会话切换性能加速。');
-      switchFor(row(gChat, '对话切换与长列表性能优化', '为历史消息启用离屏渲染跳过、会话切换降载与增量 DOM 扫描，减少切换对话卡顿'), 'perf-boost', true);
-      switchFor(row(gChat, '思考流面纱', '为展开的思考块添加中性柔和底色、细边框与展开动效'), 'thought-veil', true);
-      switchFor(row(gChat, '工作流界面与动效', '美化命令行、文件读写、步骤组卡片并补充丝滑展开与收起微动效'), 'workflow-polish', true);
-      switchFor(row(gChat, '会话与视图切换动效', '为切换对话、切换对话/轨迹/上下文视图增加纯 GPU 过渡与滑动下划线'), 'view-transition', true);
-      switchFor(row(gChat, '新消息入场', '新消息气泡平滑落位动画，切换会话不触发'), 'message-enter', true);
-      switchFor(row(gChat, '消息区边缘渐隐', '滚动容器上下边缘柔和渐隐遮罩'), 'scroll-fade', true);
-      switchFor(row(gChat, '平滑滚底与对话导航动效', '点击回到底部按钮或右侧消息进度条时平滑滚动到位，并高亮目标消息'), 'scroll-nav', true);
-      switchFor(row(gChat, '代码差异与审查美化', '优化代码审查、变更文件卡片与柔和红绿差异高亮'), 'diff-polish', true);
-      switchFor(row(gChat, '代码块行号与顶部栏', '为代码块注入不混入剪贴板的行号列与行数标签'), 'code-lineno', true);
-      switchFor(row(gChat, '文件卡片与类型图标', '将对话流与正文中可点击的文件链接升级为内联卡片，并显示 JS / TS / MD / JSON 等专属类型图标'), 'file-chips', true);
+      const gChat = group(pApp, '对话流与性能', '调整思考块、工具卡片动画、代码块行号和长列表性能。');
+      switchFor(row(gChat, '对话与长文件性能优化', '减少长对话和长文件的渲染开销，切换更流畅'), 'perf-boost', true);
+      switchFor(row(gChat, '思考块样式', '为展开的思考过程添加柔和底色与左侧细线'), 'thought-veil', true);
+      switchFor(row(gChat, '工作步骤美化与展开动画', '美化命令、文件读写和步骤分组卡片，补齐展开与收起动画'), 'workflow-polish', true);
+      switchFor(row(gChat, '会话与视图切换动画', '切换对话和顶部标签页时的平滑过渡效果'), 'view-transition', true);
+      switchFor(row(gChat, '新消息入场动画', '新消息出现时柔和上浮，切换旧会话不触发'), 'message-enter', true);
+      switchFor(row(gChat, '消息区边缘渐隐', '消息列表顶部和底部边缘柔和过渡'), 'scroll-fade', true);
+      switchFor(row(gChat, '平滑滚底与进度条导航', '点击回到底部按钮或右侧消息进度条时平滑滚动到位'), 'scroll-nav', true);
+      switchFor(row(gChat, '代码差异与审查样式', '优化代码审查、变更文件卡片和红绿差异高亮'), 'diff-polish', true);
+      switchFor(row(gChat, '代码块行号与行数', '给对话里的代码块加上行号和行数，复制代码不会带上行号'), 'code-lineno', true);
+      switchFor(row(gChat, '文件卡片与类型图标', '把可点击的文件链接显示为带类型图标的卡片，普通行内代码保持无框'), 'file-chips', true);
 
       /* ---- Tab 2: 输入与交互 ------------------------------------------------------- */
       const pInt = panels.get('interaction');
-      const gInt = group(pInt, '输入区交互', '仿照 Antigravity 与 obsidian-prism 的模型列表、菜单动效与快捷面板。');
-      switchFor(row(gInt, '模型直开与推理滑杆', '点击模型直接展开列表，并在底部集成拖拽式推理等级滑杆'), 'effort-slider', true);
-      switchFor(row(gInt, '加号开关动画', '点击 + 旋转为 × 并平滑收放指令菜单'), 'add-rotator', true);
-      switchFor(row(gInt, '浮层动效', '菜单与弹层从触发控件锚定展开与退场'), 'menu-motion', true);
-      switchFor(row(gInt, '发送涟漪', '点击或回车发送时从按钮中心扩散轻柔光环'), 'send-ripple', true);
-      switchFor(row(gInt, 'Omni 命令面板', 'Ctrl + K 呼出全局美化命令与快捷开关面板'), 'omni', true);
-      switchFor(row(gInt, '紧凑语音收音', '听写时保持输入栏完整不挤压，切换为波动收音指示器'), 'voice-pill', true);
-      switchFor(row(gInt, '选中文本快捷浮条', '选中对话文本快速引用/复制/提问，选中输入框文本快捷 Markdown 排版（不覆盖原生右键菜单）'), 'selection-bar', true);
+      const gInt = group(pInt, '输入与交互', '调整模型选择、菜单动画、选区浮条和快捷命令面板。');
+      switchFor(row(gInt, '模型直开与推理滑杆', '点击模型直接展开列表，底部提供拖拽式推理等级滑杆'), 'effort-slider', true);
+      switchFor(row(gInt, '加号旋转动画', '点击 + 旋转为 × 并平滑收放指令菜单'), 'add-rotator', true);
+      switchFor(row(gInt, '菜单弹出与收起动画', '让下拉菜单和弹层从按钮位置平滑展开和收起'), 'menu-motion', true);
+      switchFor(row(gInt, '发送按钮涟漪', '点击或回车发送时从按钮中心扩散轻柔光环'), 'send-ripple', true);
+      switchFor(row(gInt, '快捷命令面板', '按 Ctrl + K 打开面板，快速搜索和切换设置'), 'omni', true);
+      switchFor(row(gInt, '紧凑语音收音条', '语音输入时保持输入栏完整不挤压'), 'voice-pill', true);
+      switchFor(row(gInt, '选中文本快捷浮条', '选中对话或侧边栏文件可快速引用/复制/解释，选中输入框可快捷排版（不覆盖右键菜单）'), 'selection-bar', true);
 
-      const gNav = group(pInt, '文件与侧边栏', '控制对话流中点击文件的打开方式与右侧边栏默认开始页。');
+      const gNav = group(pInt, '文件与侧边栏', '控制对话文件预览方式和右侧边栏文件导航。');
       switchFor(row(gNav, '对话流文件优先展开预览', '点击工具行中的文件名先展开下方预览栏，并在预览栏最右侧提供「侧边栏」按钮；思考流中的引用文件保持直接打开侧边栏'), 'file-preview-first', true);
       switchFor(row(gNav, '隐藏侧边栏默认开始页', '通过文件或代码审查打开右侧边栏时自动关闭默认的「开始」标签页；仍可通过右上角手动打开开始页'), 'sidebar-no-guide', true);
       switchFor(row(gNav, '右侧边栏 IDE 文件导航', '隐藏原生「显示文件树」，改为顶部可点击路径面包屑与可搜索目录弹窗'), 'sidebar-file-nav', true);
@@ -466,7 +466,7 @@
 
       /* ---- Tab 3: 光标与动效 ------------------------------------------------------- */
       const pMot = panels.get('motion');
-      const gMot = group(pMot, '全局动效', '所有时长由同一档位驱动，并自动尊重系统减少动态偏好。');
+      const gMot = group(pMot, '全局动效', '统一控制界面动画的节奏，自动尊重系统减少动态设置。');
       segmented(row(gMot, '动效档位', '控制滑动、淡入淡出与光晕强度'), 'motion', [
         { value: 'off', label: '关闭' },
         { value: 'subtle', label: '轻微' },
@@ -474,10 +474,10 @@
         { value: 'ultra', label: '极致' },
       ], 'balanced');
 
-      const gCaret = group(pMot, '平滑光标', '替代原生竖线，平滑跟随输入点滑动。');
-      switchFor(row(gCaret, '平滑光标', '启用独立渲染的平滑输入光标'), 'smooth-caret', true);
-      switchFor(row(gCaret, '平滑文本输入', '键入英文或中文上屏时，新字符随平滑光标柔和渐显出现，不干扰输入法与编辑器'), 'smooth-text', true);
-      switchFor(row(gCaret, '光标拖尾', '输入时的轻量跟随光晕'), 'caret-trail', false);
+      const gCaret = group(pMot, '平滑光标与输入', '让输入光标平滑滑动，可选开启文字渐显和拖尾。');
+      switchFor(row(gCaret, '平滑光标', '打字和移动光标时平滑滑动'), 'smooth-caret', true);
+      switchFor(row(gCaret, '平滑文本输入', '新输入的文字随光标柔和显示'), 'smooth-text', true);
+      switchFor(row(gCaret, '光标拖尾', '输入时跟随光标的轻量光点'), 'caret-trail', false);
       slider(row(gCaret, '光标宽度', '更细更利落，更粗更醒目'), 'caretWidth', 1, 4, 0.5, 2, (v) => v + ' px');
       slider(row(gCaret, '光标发光', '0 为纯色不带光晕'), 'caretGlow', 0, 6, 1, 0, (v) => (v > 0 ? v + ' px' : '关'));
 

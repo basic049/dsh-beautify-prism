@@ -1,7 +1,7 @@
 /* features/home-hero.js — Studio-grade New Session Hero backdrop, typography & recommendation cards */
     const homeHero = {
       id: 'home-hero',
-      title: '新会话 Studio 首页',
+      title: '新会话首页美化',
       defaultOn: true,
       setup(env) {
         const doc = document;

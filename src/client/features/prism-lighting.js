@@ -1,7 +1,7 @@
 /* features/prism-lighting.js — Restrained obsidian-prism optical specular rim & pointer glint */
     const prismLighting = {
       id: 'prism-lighting',
-      title: '棱镜光学微光效',
+      title: '边框高光与微光效',
       defaultOn: true,
       setup(env) {
         const doc = document;

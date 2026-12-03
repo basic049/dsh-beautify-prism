@@ -1,7 +1,7 @@
 /* features/chat/code-lineno.js — Non-intrusive line-number gutter & line-count badge for code blocks */
     const codeLineno = {
       id: 'code-lineno',
-      title: '代码块行号与顶部栏',
+      title: '代码块行号与行数',
       defaultOn: true,
       setup(env) {
         const doc = document;

@@ -1,7 +1,7 @@
 /* features/chat/workflow-polish.js — ui-pro Operate surfaces & true-accordion continuity motion */
     const workflowPolish = {
       id: 'workflow-polish',
-      title: '工作流界面与动效',
+      title: '工作步骤美化与展开动画',
       defaultOn: true,
       setup(env) {
         const doc = document;

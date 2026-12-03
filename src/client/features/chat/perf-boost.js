@@ -1,7 +1,7 @@
 /* features/chat/perf-boost.js — Offscreen content-visibility & session-switch load shedding */
     const perfBoost = {
       id: 'perf-boost',
-      title: '对话切换与长列表性能优化',
+      title: '对话与长文件性能优化',
       defaultOn: true,
       setup(env) {
         const doc = document;
