@@ -73,22 +73,30 @@
 
 ## 快速安装
 
-先克隆仓库到本地，再在 DeepSeek Harness 中以 `link:` 方式安装：
+在 DeepSeek Harness 左侧栏打开 **插件 → 添加插件**，任选以下一种方式填入即可在线安装：
 
-```bash
+| 方式 | 填入内容 | 适用场景 |
+| --- | --- | --- |
+| **GitHub 直装**（推荐） | `github:basic049/dsh-beautify` | 无需克隆，自动拉取最新版本 |
+| **指定版本 Tag** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | 锁定特定稳定版本 |
+| **npm 包名**（发布后） | `@basic049/dsh-beautify` | 通过 npm 源一键安装与升级 |
+
+<details>
+<summary>命令行 / 本地开发安装与卸载</summary>
+
+```powershell
+# 从 GitHub 安装（非 desktop profile）
+dsh plugin --profile web add github:basic049/dsh-beautify
+
+# 或通过本地源码目录软链安装（适合开发调试）
 git clone https://github.com/basic049/dsh-beautify.git
-```
-
-```powershell
-# 将 <path-to-dsh-beautify> 替换为本地克隆后的绝对路径
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
+
+# 卸载
+plugin_manager remove_bundle target: @basic049/dsh-beautify
 ```
 
-卸载：
-
-```powershell
-plugin_manager remove_bundle target: @local/dsh-beautify
-```
+</details>
 
 ### 快捷键与控制台 API
 

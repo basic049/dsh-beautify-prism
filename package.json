@@ -1,10 +1,10 @@
 {
-  "name": "@local/dsh-beautify",
+  "name": "@basic049/dsh-beautify",
   "version": "0.12.0",
   "license": "MIT",
-  "private": true,
   "type": "module",
-  "description": "dsh-beautify — Antigravity + obsidian-prism inspired visual & interaction polish pack for DeepSeek Harness.",
+  "main": "./index.js",
+  "description": "Obsidian & Porcelain surface system, smooth caret, interruptible motion, and IDE-grade file navigation for DeepSeek Harness.",
   "homepage": "https://github.com/basic049/dsh-beautify#readme",
   "repository": {
     "type": "git",
@@ -13,8 +13,12 @@
   "bugs": {
     "url": "https://github.com/basic049/dsh-beautify/issues"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "deepseek-harness",
+    "dsh",
     "dsh-plugin",
     "beautify",
     "theme",
@@ -24,13 +28,26 @@
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "icon.svg", "src/host"],
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale",
+    "src/host",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
     "check": "node --check index.js && node --check client.js",
+    "prepack": "npm run build && npm run check",
     "test:rotator": "node tests/preview/shoot-rotator.mjs",
     "test:menu": "node tests/preview/shoot-menu.mjs"
   },

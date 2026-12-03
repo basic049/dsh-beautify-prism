@@ -4,7 +4,7 @@
  * GENERATED FILE. Edit files under src/client/ and run `node scripts/build.mjs`.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-beautify',
+  id: '@basic049/dsh-beautify',
   factory(require) {
 /* core/config.js — config store, ghost sweep, shared helpers */
     /* =====================================================================================

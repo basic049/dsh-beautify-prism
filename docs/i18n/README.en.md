@@ -73,22 +73,30 @@
 
 ## Quick Start
 
-Clone the repository locally, then install it via the DeepSeek Harness plugin manager using `link:`:
+Open **Plugins → Add Plugin** in DeepSeek Harness and enter any of the following targets:
 
-```bash
+| Channel | Target | Best For |
+| --- | --- | --- |
+| **GitHub Direct** (Recommended) | `github:basic049/dsh-beautify` | Install directly without cloning |
+| **Pinned Tag** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | Pin to a specific release |
+| **npm Registry** (Once published) | `@basic049/dsh-beautify` | One-click install & version updates |
+
+<details>
+<summary>CLI / Local Development Install &amp; Uninstall</summary>
+
+```powershell
+# Install from GitHub (non-desktop profiles)
+dsh plugin --profile web add github:basic049/dsh-beautify
+
+# Or link a local clone for development
 git clone https://github.com/basic049/dsh-beautify.git
-```
-
-```powershell
-# Replace <path-to-dsh-beautify> with your local absolute clone path
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
+
+# Uninstall
+plugin_manager remove_bundle target: @basic049/dsh-beautify
 ```
 
-Uninstall:
-
-```powershell
-plugin_manager remove_bundle target: @local/dsh-beautify
-```
+</details>
 
 ### Shortcuts & Console API
 

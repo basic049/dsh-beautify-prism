@@ -73,22 +73,30 @@
 
 ## クイックスタート
 
-リポジトリをローカルにクローンし、DeepSeek Harness のプラグインマネージャーから `link:` 形式でインストールします。
+DeepSeek Harness の左サイドバーから **プラグイン → プラグインを追加** を開き、以下のいずれかを入力してインストールします。
 
-```bash
+| 方式 | 入力内容 | 用途 |
+| --- | --- | --- |
+| **GitHub 直接インストール**（推奨） | `github:basic049/dsh-beautify` | クローン不要で最新版を取得 |
+| **バージョン固定** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | 特定のリリースに固定 |
+| **npm パッケージ**（公開後） | `@basic049/dsh-beautify` | npm レジストリから導入・更新 |
+
+<details>
+<summary>CLI・ローカル開発向けインストール／アンインストール</summary>
+
+```powershell
+# GitHub からインストール（desktop 以外の profile）
+dsh plugin --profile web add github:basic049/dsh-beautify
+
+# ローカル開発用リンク
 git clone https://github.com/basic049/dsh-beautify.git
-```
-
-```powershell
-# <path-to-dsh-beautify> はローカルのクローン先絶対パスに置き換えてください
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
+
+# アンインストール
+plugin_manager remove_bundle target: @basic049/dsh-beautify
 ```
 
-アンインストール：
-
-```powershell
-plugin_manager remove_bundle target: @local/dsh-beautify
-```
+</details>
 
 ### ショートカット & コンソール API
 
