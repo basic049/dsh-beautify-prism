@@ -2,6 +2,15 @@
 
 > `0.x.y` versions are public beta releases; `1.0.0` will mark the first stable release.
 
+## v0.1.5 (2026-12-03)
+
+### Fixed & Polished
+- **Telemetry Bar Always Accessible (`styles-composer`)**: Removed the narrow-container rule that hid `.beauty-bar` below `440px` when the right sidebar is open, and lowered progressive collapse thresholds (`quota` at `360px`, `speed` at `310px`) so context, speed, and quota popovers remain clickable.
+- **Smooth GPU Effort Slider & Complete Right-Edge Nebula (`effort-slider`)**: Switched knob positioning to `translate3d` and cached `playbackRate` updates to eliminate drag stutter; updated `.ces-fill`, `.ces-energy`, and `.ces-stars` to full `border-radius` with `fillW = Math.min(trackW, cx + KNOB_RADIUS)` so the purple track wraps cleanly around the circular white knob without a right-side gap.
+- **Breadcrumb Directory Picker Without Search (`sidebar-file-nav`)**: Kept the original clickable breadcrumb bar & directory popover form (`defaultOn: true`), removed the unwanted search input inside the popover, and fixed absolute-path resolution outside `cwd` so directory contents load properly instead of showing an empty list.
+- **Restored Smooth Sidebar Open/Close Animation (`perf-boost`)**: Restored `grid-template-columns` and handle `left` transitions using `--ease-drawer` (`cubic-bezier(0.32, 0.72, 0, 1)`) while temporarily disabling `backdrop-filter` during `[data-animating]` to keep drawer animations fluid.
+- **Live Rounded Selection Highlight (`selection-bar`)**: Enabled real-time `selectionchange` rounded pill rendering (`border-radius: 6px; corner-shape: round`) with subtle scale-in animation while hiding sharp native `::selection` boxes inside chat and file preview containers.
+
 ## v0.1.4 (2026-12-03)
 
 ### Fixed & Polished

@@ -64,7 +64,7 @@
             '  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent));',
             '  outline-offset: 2px;',
             '}',
-            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; pointer-events: none; }',
+            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; pointer-events: none; }',
             '.ces-tick {',
             '  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
             '  border-radius: 50%; corner-shape: round !important; pointer-events: none;',
@@ -72,26 +72,25 @@
             '}',
             '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.55); }',
             '.ces-knob {',
-            '  position: absolute; top: 50%; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
+            '  position: absolute; top: 50%; left: 0; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
             '  margin: ' + -(KNOB_RADIUS - 2) + 'px 0 0 ' + -(KNOB_RADIUS - 2) + 'px;',
             '  border-radius: 50%; corner-shape: round !important; background: #ffffff;',
             '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);',
-            '  transition: transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
+            '  will-change: transform;',
             '  pointer-events: none;',
             '}',
-            '.ces-track:active .ces-knob { transform: scale(1.08); }',
             '.ces-inline[data-energy="1"] .ces-track {',
             '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
             '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
             '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
             '}',
             '.ces-stars {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
             '  pointer-events: none; transition: opacity 0.2s ease;',
             '}',
             '.ces-star {',
@@ -355,19 +354,23 @@
           const starAnchor = efforts.length > 1 ? pctFromIndex(1, efforts.length) : 0;
           const starSpan = 1 - starAnchor;
 
+          let lastRate = -1;
           const paint = (pct, shownIdx) => {
             idx = clamp(shownIdx, 0, efforts.length - 1);
             const p = clamp01(pct);
             const energy = energyFor(p);
-            const offset = knobOffsetOf(p);
+            const trackW = track.clientWidth || 260;
+            const usable = Math.max(1, trackW - KNOB_SIZE);
+            const cx = KNOB_RADIUS + p * usable;
+            const fillW = Math.min(trackW, cx + KNOB_RADIUS);
             inline.setAttribute('data-energy', energy > 0 ? '1' : '0');
             inline.style.setProperty('--ces-energy', String(energy));
-            fill.style.width = offset;
+            fill.style.width = fillW.toFixed(1) + 'px';
             fill.style.background = fillBackgroundFor(p);
-            energyLayer.style.width = offset;
-            starsLayer.style.width = offset;
+            energyLayer.style.width = fillW.toFixed(1) + 'px';
+            starsLayer.style.width = fillW.toFixed(1) + 'px';
             starsLayer.style.opacity = starLayerOpacityFor(p).toFixed(3);
-            knob.style.left = offset;
+            knob.style.transform = 'translate3d(' + cx.toFixed(1) + 'px, 0, 0)';
             valEl.textContent = efforts[idx].name;
             valEl.style.color = valueColorFor(p, efforts[idx]);
             track.setAttribute('aria-valuenow', String(idx));
@@ -376,18 +379,22 @@
 
             const starProgress = starSpan > 1e-6 ? clamp01((p - starAnchor) / starSpan) : p;
             const starGlow = 0.45 + 0.55 * starProgress;
-            const rate = speedFor(p);
+            const rate = Math.round(speedFor(p) * 10) / 10;
+            const rateChanged = rate !== lastRate;
+            if (rateChanged) lastRate = rate;
             for (let s = 0; s < PARTICLES.length; s += 1) {
               const threshold = s / PARTICLES.length;
               const reveal = clamp01((starProgress - threshold) / 0.22);
               const b = (STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(s, 61)) * starGlow;
               starDots[s].style.setProperty('--ces-b', b.toFixed(3));
               starDots[s].style.opacity = reveal.toFixed(3);
-              try {
-                if (typeof starEls[s].getAnimations === 'function') {
-                  for (const anim of starEls[s].getAnimations()) anim.playbackRate = rate;
-                }
-              } catch (_) {}
+              if (rateChanged) {
+                try {
+                  if (typeof starEls[s].getAnimations === 'function') {
+                    for (const anim of starEls[s].getAnimations()) anim.playbackRate = rate;
+                  }
+                } catch (_) {}
+              }
             }
           };
 

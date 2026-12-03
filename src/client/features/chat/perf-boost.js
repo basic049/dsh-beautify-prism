@@ -33,11 +33,18 @@
             '  content-visibility: auto;',
             '  contain-intrinsic-size: auto 20px;',
             '}',
-            /* Eliminate layout-thrashing grid-template-columns animation when opening/closing
-               left sidebar or right file/code sidebar; use GPU-only drawer curve instead. */
-            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating],',
+            /* Keep smooth drawer animation on sidebar/rightbar open & close with --ease-drawer,
+               while pausing expensive backdrop-filter blur during the transition to prevent jank. */
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] {',
+            '  transition: grid-template-columns var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_handle"] {',
-            '  transition: none !important;',
+            '  transition: left var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-composer-card],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-beauty-surface="1"] {',
+            '  -webkit-backdrop-filter: none !important;',
+            '  backdrop-filter: none !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer] [class*="mP3x-q_sidebarCol"],',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer][data-sidebar-collapsed] [class*="mP3x-q_sidebarCol"] {',

@@ -174,20 +174,17 @@ html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_activit
 }
 
 /* ---- narrow-width / open-sidebar progressive collapse inside composer row ---- */
-@container (max-width: 560px) {
+@container (max-width: 360px) {
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] .beauty-stat-item[data-kind="quota"] {
     display: none !important;
   }
 }
-@container (max-width: 490px) {
+@container (max-width: 310px) {
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] .beauty-stat-item[data-kind="speed"] {
     display: none !important;
   }
 }
 @container (max-width: 440px) {
-  html[data-beautify-agy] [data-composer-card] > [class*="_row"] .beauty-bar {
-    display: none !important;
-  }
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"],
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"],
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"] {

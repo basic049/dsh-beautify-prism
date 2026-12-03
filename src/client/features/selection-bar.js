@@ -15,6 +15,13 @@
             '  opacity: 0 !important;',
             '  pointer-events: none !important;',
             '}',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-chat-flow] ::selection,',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-conversation-scroll] ::selection,',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-textpreview-content] ::selection,',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-code-preview] ::selection {',
+            '  background: transparent !important;',
+            '  color: inherit !important;',
+            '}',
             'html[data-beautify-selection-bar="1"] ::selection {',
             '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
             '  color: inherit;',
@@ -30,22 +37,22 @@
             '  z-index: 2147481990;',
             '}',
             '@keyframes beauty-sel-pill-in {',
-            '  from { opacity: 0; transform: scale(0.965); }',
+            '  from { opacity: 0; transform: scale(0.95); }',
             '  to   { opacity: 1; transform: scale(1); }',
             '}',
             '.beauty-sel-pill {',
             '  position: fixed;',
-            '  border-radius: 5px;',
+            '  border-radius: 6px;',
             '  corner-shape: round !important;',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 16%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 26%, transparent);',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 36%, transparent);',
             '  transform-origin: center;',
             '  animation: beauty-sel-pill-in var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
             '  will-change: transform, opacity;',
             '}',
             'body[data-ds-dark-theme] .beauty-sel-pill {',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 20%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 32%, transparent);',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 42%, transparent);',
             '}',
             '.beauty-sel-bar {',
             '  position: fixed;',
@@ -121,15 +128,16 @@
         let isDragging = false;
 
         const clearGlow = () => {
+          doc.documentElement.removeAttribute('data-beautify-selection-glow');
           if (glowLayer && glowLayer.parentNode) glowLayer.remove();
           glowLayer = null;
         };
 
         const paintRoundedGlow = (range) => {
           clearGlow();
-          if (!range || prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
+          if (!range) return;
           const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
-          if (!rects.length || rects.length > 48) return;
+          if (!rects.length || rects.length > 64) return;
           const layer = doc.createElement('div');
           layer.className = 'beauty-sel-glow-layer';
           layer.setAttribute('data-beautify-owned', '');
@@ -147,6 +155,7 @@
             count++;
           }
           if (count > 0) {
+            doc.documentElement.setAttribute('data-beautify-selection-glow', '1');
             doc.body.appendChild(layer);
             glowLayer = layer;
           }
@@ -472,14 +481,31 @@
           doc,
           'selectionchange',
           () => {
-            if (!bar) return;
-            const active = doc.activeElement;
-            if (active && active.tagName === 'TEXTAREA' && active.closest('[data-composer-card]')) {
-              if ((active.selectionEnd ?? 0) <= (active.selectionStart ?? 0)) hideBar();
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+              clearGlow();
+              if (bar) {
+                const active = doc.activeElement;
+                if (active && active.tagName === 'TEXTAREA' && active.closest('[data-composer-card]')) {
+                  if ((active.selectionEnd ?? 0) <= (active.selectionStart ?? 0)) hideBar();
+                  return;
+                }
+                hideBar();
+              }
               return;
             }
-            const sel = window.getSelection();
-            if (!sel || sel.isCollapsed) hideBar();
+            const anchorEl =
+              sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode && sel.anchorNode.parentElement;
+            if (
+              anchorEl &&
+              anchorEl.closest &&
+              !anchorEl.closest('[data-beautify-owned], .beauty-sel-bar, [data-composer-card]') &&
+              anchorEl.closest('[data-chat-flow], [data-conversation-scroll], [data-textpreview-content], [data-code-preview]')
+            ) {
+              try {
+                paintRoundedGlow(sel.getRangeAt(0));
+              } catch (_) {}
+            }
           },
           true,
         );

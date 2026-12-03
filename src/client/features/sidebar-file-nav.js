@@ -1,4 +1,4 @@
-/* features/sidebar-file-nav.js — clickable path breadcrumbs + searchable directory popover (no extra horizontal strip) */
+/* features/sidebar-file-nav.js — clickable path breadcrumbs + directory popover (no search box, no extra strip) */
     const sidebarFileNav = {
       id: 'sidebar-file-nav',
       title: '右侧边栏文件路径导航',
@@ -78,14 +78,6 @@
             '  font-size: 11px; color: var(--dsw-alias-label-tertiary, #64748b);',
             '}',
             '.beauty-fnav-drop-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }',
-            '.beauty-fnav-drop-search-wrap { padding: 6px 8px 4px; border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.06)); }',
-            '.beauty-fnav-drop-search {',
-            '  width: 100%; box-sizing: border-box; height: 26px; padding: 0 8px; border-radius: 6px;',
-            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);',
-            '  color: inherit; font: 400 12px/1 var(--dsw-font-family, system-ui, sans-serif); outline: none;',
-            '}',
-            '.beauty-fnav-drop-search:focus { border-color: var(--b-accent, #4f8dff); }',
             '.beauty-fnav-drop-list { overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; }',
             '.beauty-fnav-drop-item {',
             '  display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 8px; border: none; border-radius: 6px;',
@@ -196,25 +188,17 @@
 
           const renderDir = async (targetDir) => {
             if (!drop.isConnected) return;
-            const normTarget = normSlash(targetDir);
+            let normTarget = normSlash(targetDir);
+            if (/^[A-Za-z]:$/.test(normTarget)) normTarget += '/';
             drop.textContent = '';
 
             const head = doc.createElement('div');
             head.className = 'beauty-fnav-drop-head';
             const title = doc.createElement('span');
             title.className = 'beauty-fnav-drop-title';
-            title.textContent = normTarget.split('/').pop() || normTarget;
+            title.textContent = normTarget.split('/').filter(Boolean).pop() || normTarget;
             head.appendChild(title);
             drop.appendChild(head);
-
-            const searchWrap = doc.createElement('div');
-            searchWrap.className = 'beauty-fnav-drop-search-wrap';
-            const searchInput = doc.createElement('input');
-            searchInput.type = 'text';
-            searchInput.className = 'beauty-fnav-drop-search';
-            searchInput.placeholder = '筛选文件夹或文件...';
-            searchWrap.appendChild(searchInput);
-            drop.appendChild(searchWrap);
 
             const list = doc.createElement('div');
             list.className = 'beauty-fnav-drop-list';
@@ -223,101 +207,57 @@
             const res = await filesApi.listDir(sessionId, normTarget, false);
             if (!drop.isConnected) return;
 
-            const parentDir = cwd && normTarget !== cwd && normTarget.startsWith(cwd + '/')
-              ? (normTarget.slice(0, normTarget.lastIndexOf('/')) || cwd)
-              : null;
+            const isRootDrive = /^[A-Za-z]:\/$/.test(normTarget) || normTarget === '/';
+            const parentDir =
+              cwd && normTarget === cwd
+                ? null
+                : !isRootDrive && normTarget.includes('/')
+                  ? normTarget.slice(0, normTarget.lastIndexOf('/')) || (normTarget.startsWith('/') ? '/' : null)
+                  : null;
 
+            const baseJoin = normTarget.endsWith('/') ? normTarget.slice(0, -1) : normTarget;
             const dirs = res.entries.filter((x) => x.type === 'directory').sort((a, b) => byNatural.compare(a.name, b.name));
             const files = res.entries.filter((x) => x.type === 'file').sort((a, b) => byNatural.compare(a.name, b.name));
             const allItems = [
               ...(parentDir ? [{ kind: 'up', name: '..', path: parentDir }] : []),
-              ...dirs.map((d) => ({ kind: 'dir', name: d.name, path: normTarget + '/' + d.name })),
-              ...files.map((f) => ({ kind: 'file', name: f.name, path: normTarget + '/' + f.name })),
+              ...dirs.map((d) => ({ kind: 'dir', name: d.name, path: baseJoin + '/' + d.name })),
+              ...files.map((f) => ({ kind: 'file', name: f.name, path: baseJoin + '/' + f.name })),
             ];
 
-            let hlIndex = 0;
-            let visibleItems = [];
+            if (allItems.length === 0) {
+              const empty = doc.createElement('div');
+              empty.className = 'beauty-fnav-drop-empty';
+              empty.textContent = res.ok ? '空目录' : '当前目录暂无文件或无权访问';
+              list.appendChild(empty);
+              return;
+            }
 
-            const paintList = () => {
-              const q = searchInput.value.trim().toLowerCase();
-              visibleItems = q ? allItems.filter((it) => it.kind !== 'up' && it.name.toLowerCase().includes(q)) : allItems;
-              if (hlIndex >= visibleItems.length) hlIndex = Math.max(0, visibleItems.length - 1);
-              list.textContent = '';
-
-              if (visibleItems.length === 0) {
-                const empty = doc.createElement('div');
-                empty.className = 'beauty-fnav-drop-empty';
-                empty.textContent = '无匹配文件或目录';
-                list.appendChild(empty);
-                return;
+            allItems.forEach((it) => {
+              const row = doc.createElement('button');
+              row.type = 'button';
+              row.className = 'beauty-fnav-drop-item';
+              if (it.kind === 'file' && normSlash(it.path) === normSlash(state.fullPath)) row.setAttribute('data-active', '1');
+              row.appendChild(iconNode(it.name, it.kind !== 'file'));
+              const name = doc.createElement('span');
+              name.className = 'beauty-fnav-drop-name';
+              name.textContent = it.name;
+              row.appendChild(name);
+              if (it.kind === 'dir') {
+                const chev = doc.createElement('span');
+                chev.className = 'beauty-fnav-drop-chev';
+                chev.textContent = '›';
+                row.appendChild(chev);
               }
-
-              visibleItems.forEach((it, idx) => {
-                const row = doc.createElement('button');
-                row.type = 'button';
-                row.className = 'beauty-fnav-drop-item';
-                if (idx === hlIndex) row.setAttribute('data-hl', '1');
-                if (it.kind === 'file' && normSlash(it.path) === normSlash(state.fullPath)) row.setAttribute('data-active', '1');
-                row.appendChild(iconNode(it.name, it.kind !== 'file'));
-                const name = doc.createElement('span');
-                name.className = 'beauty-fnav-drop-name';
-                name.textContent = it.name;
-                row.appendChild(name);
-                if (it.kind === 'dir') {
-                  const chev = doc.createElement('span');
-                  chev.className = 'beauty-fnav-drop-chev';
-                  chev.textContent = '›';
-                  row.appendChild(chev);
-                }
-                row.addEventListener('click', (e) => {
-                  e.stopPropagation();
-                  if (it.kind === 'file') {
-                    openWithFade(state.preview, sessionId, it.path);
-                    closeDrop();
-                  } else {
-                    renderDir(it.path);
-                  }
-                });
-                list.appendChild(row);
-              });
-            };
-
-            searchInput.addEventListener('input', () => {
-              hlIndex = 0;
-              paintList();
-            });
-            searchInput.addEventListener('keydown', (e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (visibleItems.length) {
-                  hlIndex = (hlIndex + 1) % visibleItems.length;
-                  paintList();
-                }
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (visibleItems.length) {
-                  hlIndex = (hlIndex - 1 + visibleItems.length) % visibleItems.length;
-                  paintList();
-                }
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                const it = visibleItems[hlIndex];
-                if (!it) return;
+              row.addEventListener('click', (e) => {
+                e.stopPropagation();
                 if (it.kind === 'file') {
                   openWithFade(state.preview, sessionId, it.path);
                   closeDrop();
                 } else {
                   renderDir(it.path);
                 }
-              } else if (e.key === 'Backspace' && !searchInput.value && parentDir) {
-                e.preventDefault();
-                renderDir(parentDir);
-              }
-            });
-
-            paintList();
-            requestAnimationFrame(() => {
-              if (searchInput.isConnected) searchInput.focus();
+              });
+              list.appendChild(row);
             });
           };
 
@@ -326,13 +266,16 @@
 
         const resolvePaths = (rawPath, cwd) => {
           const clean = normSlash(rawPath);
-          if (!clean) return { fullPath: '', relPath: '', parts: [] };
+          if (!clean) return { fullPath: '', relPath: '', parts: [], inWorkspace: false };
           const isAbs = /^([A-Za-z]:\/|\/)/.test(clean);
           const fullPath = isAbs ? clean : (cwd ? cwd + '/' + clean.replace(/^(?:\.\/)+/, '') : clean);
+          const inWorkspace = !!(cwd && (fullPath === cwd || fullPath.startsWith(cwd + '/')));
           let relPath = clean;
-          if (cwd && fullPath.startsWith(cwd + '/')) relPath = fullPath.slice(cwd.length + 1);
+          if (inWorkspace) {
+            relPath = fullPath === cwd ? '' : fullPath.slice(cwd.length + 1);
+          }
           const parts = relPath.split('/').filter(Boolean);
-          return { fullPath, relPath, parts };
+          return { fullPath, relPath, parts, inWorkspace };
         };
 
         const syncPreview = (preview) => {
@@ -346,7 +289,7 @@
           if (!rawPath) return;
 
           const { sessionId, cwd } = filesApi.getSessionInfo();
-          const { fullPath, parts } = resolvePaths(rawPath, cwd);
+          const { fullPath, parts, inWorkspace } = resolvePaths(rawPath, cwd);
 
           let hostState = hosts.get(preview);
           if (!hostState) {
@@ -366,30 +309,38 @@
           const parentDir = fullPath.includes('/') ? fullPath.slice(0, fullPath.lastIndexOf('/')) : cwd;
 
           hostState.crumbs.textContent = '';
-          const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
-          const rootBtn = doc.createElement('button');
-          rootBtn.type = 'button';
-          rootBtn.className = 'beauty-fnav-crumb';
-          rootBtn.appendChild(iconNode(rootLabel, true));
-          const rootTxt = doc.createElement('span');
-          rootTxt.textContent = rootLabel;
-          rootBtn.appendChild(rootTxt);
-          rootBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openDirDropdown(rootBtn, cwd || parentDir, hostState);
-          });
-          hostState.crumbs.appendChild(rootBtn);
+          if (inWorkspace || cwd) {
+            const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
+            const rootBtn = doc.createElement('button');
+            rootBtn.type = 'button';
+            rootBtn.className = 'beauty-fnav-crumb';
+            rootBtn.appendChild(iconNode(rootLabel, true));
+            const rootTxt = doc.createElement('span');
+            rootTxt.textContent = rootLabel;
+            rootBtn.appendChild(rootTxt);
+            rootBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openDirDropdown(rootBtn, cwd || parentDir, hostState);
+            });
+            hostState.crumbs.appendChild(rootBtn);
+          }
 
-          let acc = cwd || '';
+          let acc = inWorkspace ? cwd : (fullPath.startsWith('/') ? '' : '');
           parts.forEach((seg, idx) => {
-            const sep = doc.createElement('span');
-            sep.className = 'beauty-fnav-sep';
-            sep.textContent = '›';
-            hostState.crumbs.appendChild(sep);
+            if (hostState.crumbs.childNodes.length > 0) {
+              const sep = doc.createElement('span');
+              sep.className = 'beauty-fnav-sep';
+              sep.textContent = '›';
+              hostState.crumbs.appendChild(sep);
+            }
 
             const isLast = idx === parts.length - 1;
-            acc = acc ? acc + '/' + seg : seg;
-            const segDir = isLast ? parentDir : acc;
+            if (!inWorkspace && idx === 0 && fullPath.startsWith('/')) {
+              acc = '/' + seg;
+            } else {
+              acc = acc ? acc + '/' + seg : seg;
+            }
+            const segDir = isLast ? parentDir : (/^[A-Za-z]:$/.test(acc) ? acc + '/' : acc);
             const btn = doc.createElement('button');
             btn.type = 'button';
             btn.className = 'beauty-fnav-crumb';

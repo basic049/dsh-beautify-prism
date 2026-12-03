@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.1.4';
+    const VERSION = '0.1.5';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -3087,20 +3087,17 @@ html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_activit
 }
 
 /* ---- narrow-width / open-sidebar progressive collapse inside composer row ---- */
-@container (max-width: 560px) {
+@container (max-width: 360px) {
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] .beauty-stat-item[data-kind="quota"] {
     display: none !important;
   }
 }
-@container (max-width: 490px) {
+@container (max-width: 310px) {
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] .beauty-stat-item[data-kind="speed"] {
     display: none !important;
   }
 }
 @container (max-width: 440px) {
-  html[data-beautify-agy] [data-composer-card] > [class*="_row"] .beauty-bar {
-    display: none !important;
-  }
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_modes"] button[class*="_trigger"],
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] [class*="_standardControls"] button[class*="_trigger"],
   html[data-beautify-agy] [data-composer-card] > [class*="_row"] button[aria-haspopup="menu"] {
@@ -4479,7 +4476,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent));',
             '  outline-offset: 2px;',
             '}',
-            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; pointer-events: none; }',
+            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; pointer-events: none; }',
             '.ces-tick {',
             '  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
             '  border-radius: 50%; corner-shape: round !important; pointer-events: none;',
@@ -4487,26 +4484,25 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '}',
             '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.55); }',
             '.ces-knob {',
-            '  position: absolute; top: 50%; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
+            '  position: absolute; top: 50%; left: 0; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
             '  margin: ' + -(KNOB_RADIUS - 2) + 'px 0 0 ' + -(KNOB_RADIUS - 2) + 'px;',
             '  border-radius: 50%; corner-shape: round !important; background: #ffffff;',
             '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);',
-            '  transition: transform var(--b-dur-press, 125ms) cubic-bezier(0.23, 1, 0.32, 1);',
+            '  will-change: transform;',
             '  pointer-events: none;',
             '}',
-            '.ces-track:active .ces-knob { transform: scale(1.08); }',
             '.ces-inline[data-energy="1"] .ces-track {',
             '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
             '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
             '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
             '}',
             '.ces-stars {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; ' + FILL_RADIUS + '; corner-shape: round !important; overflow: hidden;',
+            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
             '  pointer-events: none; transition: opacity 0.2s ease;',
             '}',
             '.ces-star {',
@@ -4770,19 +4766,23 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           const starAnchor = efforts.length > 1 ? pctFromIndex(1, efforts.length) : 0;
           const starSpan = 1 - starAnchor;
 
+          let lastRate = -1;
           const paint = (pct, shownIdx) => {
             idx = clamp(shownIdx, 0, efforts.length - 1);
             const p = clamp01(pct);
             const energy = energyFor(p);
-            const offset = knobOffsetOf(p);
+            const trackW = track.clientWidth || 260;
+            const usable = Math.max(1, trackW - KNOB_SIZE);
+            const cx = KNOB_RADIUS + p * usable;
+            const fillW = Math.min(trackW, cx + KNOB_RADIUS);
             inline.setAttribute('data-energy', energy > 0 ? '1' : '0');
             inline.style.setProperty('--ces-energy', String(energy));
-            fill.style.width = offset;
+            fill.style.width = fillW.toFixed(1) + 'px';
             fill.style.background = fillBackgroundFor(p);
-            energyLayer.style.width = offset;
-            starsLayer.style.width = offset;
+            energyLayer.style.width = fillW.toFixed(1) + 'px';
+            starsLayer.style.width = fillW.toFixed(1) + 'px';
             starsLayer.style.opacity = starLayerOpacityFor(p).toFixed(3);
-            knob.style.left = offset;
+            knob.style.transform = 'translate3d(' + cx.toFixed(1) + 'px, 0, 0)';
             valEl.textContent = efforts[idx].name;
             valEl.style.color = valueColorFor(p, efforts[idx]);
             track.setAttribute('aria-valuenow', String(idx));
@@ -4791,18 +4791,22 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
 
             const starProgress = starSpan > 1e-6 ? clamp01((p - starAnchor) / starSpan) : p;
             const starGlow = 0.45 + 0.55 * starProgress;
-            const rate = speedFor(p);
+            const rate = Math.round(speedFor(p) * 10) / 10;
+            const rateChanged = rate !== lastRate;
+            if (rateChanged) lastRate = rate;
             for (let s = 0; s < PARTICLES.length; s += 1) {
               const threshold = s / PARTICLES.length;
               const reveal = clamp01((starProgress - threshold) / 0.22);
               const b = (STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(s, 61)) * starGlow;
               starDots[s].style.setProperty('--ces-b', b.toFixed(3));
               starDots[s].style.opacity = reveal.toFixed(3);
-              try {
-                if (typeof starEls[s].getAnimations === 'function') {
-                  for (const anim of starEls[s].getAnimations()) anim.playbackRate = rate;
-                }
-              } catch (_) {}
+              if (rateChanged) {
+                try {
+                  if (typeof starEls[s].getAnimations === 'function') {
+                    for (const anim of starEls[s].getAnimations()) anim.playbackRate = rate;
+                  }
+                } catch (_) {}
+              }
             }
           };
 
@@ -6218,6 +6222,13 @@ const menuMotion = {
             '  opacity: 0 !important;',
             '  pointer-events: none !important;',
             '}',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-chat-flow] ::selection,',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-conversation-scroll] ::selection,',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-textpreview-content] ::selection,',
+            'html[data-beautify-selection-bar="1"][data-beautify-selection-glow="1"] [data-code-preview] ::selection {',
+            '  background: transparent !important;',
+            '  color: inherit !important;',
+            '}',
             'html[data-beautify-selection-bar="1"] ::selection {',
             '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
             '  color: inherit;',
@@ -6233,22 +6244,22 @@ const menuMotion = {
             '  z-index: 2147481990;',
             '}',
             '@keyframes beauty-sel-pill-in {',
-            '  from { opacity: 0; transform: scale(0.965); }',
+            '  from { opacity: 0; transform: scale(0.95); }',
             '  to   { opacity: 1; transform: scale(1); }',
             '}',
             '.beauty-sel-pill {',
             '  position: fixed;',
-            '  border-radius: 5px;',
+            '  border-radius: 6px;',
             '  corner-shape: round !important;',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 16%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 26%, transparent);',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 36%, transparent);',
             '  transform-origin: center;',
             '  animation: beauty-sel-pill-in var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
             '  will-change: transform, opacity;',
             '}',
             'body[data-ds-dark-theme] .beauty-sel-pill {',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 20%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 32%, transparent);',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
+            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 42%, transparent);',
             '}',
             '.beauty-sel-bar {',
             '  position: fixed;',
@@ -6324,15 +6335,16 @@ const menuMotion = {
         let isDragging = false;
 
         const clearGlow = () => {
+          doc.documentElement.removeAttribute('data-beautify-selection-glow');
           if (glowLayer && glowLayer.parentNode) glowLayer.remove();
           glowLayer = null;
         };
 
         const paintRoundedGlow = (range) => {
           clearGlow();
-          if (!range || prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
+          if (!range) return;
           const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
-          if (!rects.length || rects.length > 48) return;
+          if (!rects.length || rects.length > 64) return;
           const layer = doc.createElement('div');
           layer.className = 'beauty-sel-glow-layer';
           layer.setAttribute('data-beautify-owned', '');
@@ -6350,6 +6362,7 @@ const menuMotion = {
             count++;
           }
           if (count > 0) {
+            doc.documentElement.setAttribute('data-beautify-selection-glow', '1');
             doc.body.appendChild(layer);
             glowLayer = layer;
           }
@@ -6675,14 +6688,31 @@ const menuMotion = {
           doc,
           'selectionchange',
           () => {
-            if (!bar) return;
-            const active = doc.activeElement;
-            if (active && active.tagName === 'TEXTAREA' && active.closest('[data-composer-card]')) {
-              if ((active.selectionEnd ?? 0) <= (active.selectionStart ?? 0)) hideBar();
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+              clearGlow();
+              if (bar) {
+                const active = doc.activeElement;
+                if (active && active.tagName === 'TEXTAREA' && active.closest('[data-composer-card]')) {
+                  if ((active.selectionEnd ?? 0) <= (active.selectionStart ?? 0)) hideBar();
+                  return;
+                }
+                hideBar();
+              }
               return;
             }
-            const sel = window.getSelection();
-            if (!sel || sel.isCollapsed) hideBar();
+            const anchorEl =
+              sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode && sel.anchorNode.parentElement;
+            if (
+              anchorEl &&
+              anchorEl.closest &&
+              !anchorEl.closest('[data-beautify-owned], .beauty-sel-bar, [data-composer-card]') &&
+              anchorEl.closest('[data-chat-flow], [data-conversation-scroll], [data-textpreview-content], [data-code-preview]')
+            ) {
+              try {
+                paintRoundedGlow(sel.getRangeAt(0));
+              } catch (_) {}
+            }
           },
           true,
         );
@@ -6738,11 +6768,18 @@ const menuMotion = {
             '  content-visibility: auto;',
             '  contain-intrinsic-size: auto 20px;',
             '}',
-            /* Eliminate layout-thrashing grid-template-columns animation when opening/closing
-               left sidebar or right file/code sidebar; use GPU-only drawer curve instead. */
-            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating],',
+            /* Keep smooth drawer animation on sidebar/rightbar open & close with --ease-drawer,
+               while pausing expensive backdrop-filter blur during the transition to prevent jank. */
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] {',
+            '  transition: grid-template-columns var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_handle"] {',
-            '  transition: none !important;',
+            '  transition: left var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-composer-card],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-beauty-surface="1"] {',
+            '  -webkit-backdrop-filter: none !important;',
+            '  backdrop-filter: none !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer] [class*="mP3x-q_sidebarCol"],',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer][data-sidebar-collapsed] [class*="mP3x-q_sidebarCol"] {',
@@ -9642,7 +9679,7 @@ const menuMotion = {
       },
     };
 
-/* features/sidebar-file-nav.js — clickable path breadcrumbs + searchable directory popover (no extra horizontal strip) */
+/* features/sidebar-file-nav.js — clickable path breadcrumbs + directory popover (no search box, no extra strip) */
     const sidebarFileNav = {
       id: 'sidebar-file-nav',
       title: '右侧边栏文件路径导航',
@@ -9722,14 +9759,6 @@ const menuMotion = {
             '  font-size: 11px; color: var(--dsw-alias-label-tertiary, #64748b);',
             '}',
             '.beauty-fnav-drop-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }',
-            '.beauty-fnav-drop-search-wrap { padding: 6px 8px 4px; border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.06)); }',
-            '.beauty-fnav-drop-search {',
-            '  width: 100%; box-sizing: border-box; height: 26px; padding: 0 8px; border-radius: 6px;',
-            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
-            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);',
-            '  color: inherit; font: 400 12px/1 var(--dsw-font-family, system-ui, sans-serif); outline: none;',
-            '}',
-            '.beauty-fnav-drop-search:focus { border-color: var(--b-accent, #4f8dff); }',
             '.beauty-fnav-drop-list { overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; }',
             '.beauty-fnav-drop-item {',
             '  display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 8px; border: none; border-radius: 6px;',
@@ -9840,25 +9869,17 @@ const menuMotion = {
 
           const renderDir = async (targetDir) => {
             if (!drop.isConnected) return;
-            const normTarget = normSlash(targetDir);
+            let normTarget = normSlash(targetDir);
+            if (/^[A-Za-z]:$/.test(normTarget)) normTarget += '/';
             drop.textContent = '';
 
             const head = doc.createElement('div');
             head.className = 'beauty-fnav-drop-head';
             const title = doc.createElement('span');
             title.className = 'beauty-fnav-drop-title';
-            title.textContent = normTarget.split('/').pop() || normTarget;
+            title.textContent = normTarget.split('/').filter(Boolean).pop() || normTarget;
             head.appendChild(title);
             drop.appendChild(head);
-
-            const searchWrap = doc.createElement('div');
-            searchWrap.className = 'beauty-fnav-drop-search-wrap';
-            const searchInput = doc.createElement('input');
-            searchInput.type = 'text';
-            searchInput.className = 'beauty-fnav-drop-search';
-            searchInput.placeholder = '筛选文件夹或文件...';
-            searchWrap.appendChild(searchInput);
-            drop.appendChild(searchWrap);
 
             const list = doc.createElement('div');
             list.className = 'beauty-fnav-drop-list';
@@ -9867,101 +9888,57 @@ const menuMotion = {
             const res = await filesApi.listDir(sessionId, normTarget, false);
             if (!drop.isConnected) return;
 
-            const parentDir = cwd && normTarget !== cwd && normTarget.startsWith(cwd + '/')
-              ? (normTarget.slice(0, normTarget.lastIndexOf('/')) || cwd)
-              : null;
+            const isRootDrive = /^[A-Za-z]:\/$/.test(normTarget) || normTarget === '/';
+            const parentDir =
+              cwd && normTarget === cwd
+                ? null
+                : !isRootDrive && normTarget.includes('/')
+                  ? normTarget.slice(0, normTarget.lastIndexOf('/')) || (normTarget.startsWith('/') ? '/' : null)
+                  : null;
 
+            const baseJoin = normTarget.endsWith('/') ? normTarget.slice(0, -1) : normTarget;
             const dirs = res.entries.filter((x) => x.type === 'directory').sort((a, b) => byNatural.compare(a.name, b.name));
             const files = res.entries.filter((x) => x.type === 'file').sort((a, b) => byNatural.compare(a.name, b.name));
             const allItems = [
               ...(parentDir ? [{ kind: 'up', name: '..', path: parentDir }] : []),
-              ...dirs.map((d) => ({ kind: 'dir', name: d.name, path: normTarget + '/' + d.name })),
-              ...files.map((f) => ({ kind: 'file', name: f.name, path: normTarget + '/' + f.name })),
+              ...dirs.map((d) => ({ kind: 'dir', name: d.name, path: baseJoin + '/' + d.name })),
+              ...files.map((f) => ({ kind: 'file', name: f.name, path: baseJoin + '/' + f.name })),
             ];
 
-            let hlIndex = 0;
-            let visibleItems = [];
+            if (allItems.length === 0) {
+              const empty = doc.createElement('div');
+              empty.className = 'beauty-fnav-drop-empty';
+              empty.textContent = res.ok ? '空目录' : '当前目录暂无文件或无权访问';
+              list.appendChild(empty);
+              return;
+            }
 
-            const paintList = () => {
-              const q = searchInput.value.trim().toLowerCase();
-              visibleItems = q ? allItems.filter((it) => it.kind !== 'up' && it.name.toLowerCase().includes(q)) : allItems;
-              if (hlIndex >= visibleItems.length) hlIndex = Math.max(0, visibleItems.length - 1);
-              list.textContent = '';
-
-              if (visibleItems.length === 0) {
-                const empty = doc.createElement('div');
-                empty.className = 'beauty-fnav-drop-empty';
-                empty.textContent = '无匹配文件或目录';
-                list.appendChild(empty);
-                return;
+            allItems.forEach((it) => {
+              const row = doc.createElement('button');
+              row.type = 'button';
+              row.className = 'beauty-fnav-drop-item';
+              if (it.kind === 'file' && normSlash(it.path) === normSlash(state.fullPath)) row.setAttribute('data-active', '1');
+              row.appendChild(iconNode(it.name, it.kind !== 'file'));
+              const name = doc.createElement('span');
+              name.className = 'beauty-fnav-drop-name';
+              name.textContent = it.name;
+              row.appendChild(name);
+              if (it.kind === 'dir') {
+                const chev = doc.createElement('span');
+                chev.className = 'beauty-fnav-drop-chev';
+                chev.textContent = '›';
+                row.appendChild(chev);
               }
-
-              visibleItems.forEach((it, idx) => {
-                const row = doc.createElement('button');
-                row.type = 'button';
-                row.className = 'beauty-fnav-drop-item';
-                if (idx === hlIndex) row.setAttribute('data-hl', '1');
-                if (it.kind === 'file' && normSlash(it.path) === normSlash(state.fullPath)) row.setAttribute('data-active', '1');
-                row.appendChild(iconNode(it.name, it.kind !== 'file'));
-                const name = doc.createElement('span');
-                name.className = 'beauty-fnav-drop-name';
-                name.textContent = it.name;
-                row.appendChild(name);
-                if (it.kind === 'dir') {
-                  const chev = doc.createElement('span');
-                  chev.className = 'beauty-fnav-drop-chev';
-                  chev.textContent = '›';
-                  row.appendChild(chev);
-                }
-                row.addEventListener('click', (e) => {
-                  e.stopPropagation();
-                  if (it.kind === 'file') {
-                    openWithFade(state.preview, sessionId, it.path);
-                    closeDrop();
-                  } else {
-                    renderDir(it.path);
-                  }
-                });
-                list.appendChild(row);
-              });
-            };
-
-            searchInput.addEventListener('input', () => {
-              hlIndex = 0;
-              paintList();
-            });
-            searchInput.addEventListener('keydown', (e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (visibleItems.length) {
-                  hlIndex = (hlIndex + 1) % visibleItems.length;
-                  paintList();
-                }
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (visibleItems.length) {
-                  hlIndex = (hlIndex - 1 + visibleItems.length) % visibleItems.length;
-                  paintList();
-                }
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                const it = visibleItems[hlIndex];
-                if (!it) return;
+              row.addEventListener('click', (e) => {
+                e.stopPropagation();
                 if (it.kind === 'file') {
                   openWithFade(state.preview, sessionId, it.path);
                   closeDrop();
                 } else {
                   renderDir(it.path);
                 }
-              } else if (e.key === 'Backspace' && !searchInput.value && parentDir) {
-                e.preventDefault();
-                renderDir(parentDir);
-              }
-            });
-
-            paintList();
-            requestAnimationFrame(() => {
-              if (searchInput.isConnected) searchInput.focus();
+              });
+              list.appendChild(row);
             });
           };
 
@@ -9970,13 +9947,16 @@ const menuMotion = {
 
         const resolvePaths = (rawPath, cwd) => {
           const clean = normSlash(rawPath);
-          if (!clean) return { fullPath: '', relPath: '', parts: [] };
+          if (!clean) return { fullPath: '', relPath: '', parts: [], inWorkspace: false };
           const isAbs = /^([A-Za-z]:\/|\/)/.test(clean);
           const fullPath = isAbs ? clean : (cwd ? cwd + '/' + clean.replace(/^(?:\.\/)+/, '') : clean);
+          const inWorkspace = !!(cwd && (fullPath === cwd || fullPath.startsWith(cwd + '/')));
           let relPath = clean;
-          if (cwd && fullPath.startsWith(cwd + '/')) relPath = fullPath.slice(cwd.length + 1);
+          if (inWorkspace) {
+            relPath = fullPath === cwd ? '' : fullPath.slice(cwd.length + 1);
+          }
           const parts = relPath.split('/').filter(Boolean);
-          return { fullPath, relPath, parts };
+          return { fullPath, relPath, parts, inWorkspace };
         };
 
         const syncPreview = (preview) => {
@@ -9990,7 +9970,7 @@ const menuMotion = {
           if (!rawPath) return;
 
           const { sessionId, cwd } = filesApi.getSessionInfo();
-          const { fullPath, parts } = resolvePaths(rawPath, cwd);
+          const { fullPath, parts, inWorkspace } = resolvePaths(rawPath, cwd);
 
           let hostState = hosts.get(preview);
           if (!hostState) {
@@ -10010,30 +9990,38 @@ const menuMotion = {
           const parentDir = fullPath.includes('/') ? fullPath.slice(0, fullPath.lastIndexOf('/')) : cwd;
 
           hostState.crumbs.textContent = '';
-          const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
-          const rootBtn = doc.createElement('button');
-          rootBtn.type = 'button';
-          rootBtn.className = 'beauty-fnav-crumb';
-          rootBtn.appendChild(iconNode(rootLabel, true));
-          const rootTxt = doc.createElement('span');
-          rootTxt.textContent = rootLabel;
-          rootBtn.appendChild(rootTxt);
-          rootBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            openDirDropdown(rootBtn, cwd || parentDir, hostState);
-          });
-          hostState.crumbs.appendChild(rootBtn);
+          if (inWorkspace || cwd) {
+            const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
+            const rootBtn = doc.createElement('button');
+            rootBtn.type = 'button';
+            rootBtn.className = 'beauty-fnav-crumb';
+            rootBtn.appendChild(iconNode(rootLabel, true));
+            const rootTxt = doc.createElement('span');
+            rootTxt.textContent = rootLabel;
+            rootBtn.appendChild(rootTxt);
+            rootBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openDirDropdown(rootBtn, cwd || parentDir, hostState);
+            });
+            hostState.crumbs.appendChild(rootBtn);
+          }
 
-          let acc = cwd || '';
+          let acc = inWorkspace ? cwd : (fullPath.startsWith('/') ? '' : '');
           parts.forEach((seg, idx) => {
-            const sep = doc.createElement('span');
-            sep.className = 'beauty-fnav-sep';
-            sep.textContent = '›';
-            hostState.crumbs.appendChild(sep);
+            if (hostState.crumbs.childNodes.length > 0) {
+              const sep = doc.createElement('span');
+              sep.className = 'beauty-fnav-sep';
+              sep.textContent = '›';
+              hostState.crumbs.appendChild(sep);
+            }
 
             const isLast = idx === parts.length - 1;
-            acc = acc ? acc + '/' + seg : seg;
-            const segDir = isLast ? parentDir : acc;
+            if (!inWorkspace && idx === 0 && fullPath.startsWith('/')) {
+              acc = '/' + seg;
+            } else {
+              acc = acc ? acc + '/' + seg : seg;
+            }
+            const segDir = isLast ? parentDir : (/^[A-Za-z]:$/.test(acc) ? acc + '/' : acc);
             const btn = doc.createElement('button');
             btn.type = 'button';
             btn.className = 'beauty-fnav-crumb';
