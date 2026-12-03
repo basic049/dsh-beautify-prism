@@ -2,6 +2,11 @@
 
 > `0.x.y` versions are public beta releases; `1.0.0` will mark the first stable release.
 
+## v0.1.4 (2026-12-03)
+
+### Fixed & Polished
+- **Zero-Jank Sidebar & Right-Bar Transitions (`perf-boost`)**: Disabled layout-thrashing `grid-template-columns` transitions on `.mP3x-q_frame[data-animating]` when opening or closing the file sidebar/left sidebar, replacing them with GPU-only `--ease-drawer` (`cubic-bezier(0.32, 0.72, 0, 1)`) slide/fade animations and temporary `backdrop-filter` shedding.
+
 ## v0.1.3 (2026-12-03)
 
 ### Fixed

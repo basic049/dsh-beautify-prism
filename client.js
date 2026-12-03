@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.1.3';
+    const VERSION = '0.1.4';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -6703,10 +6703,10 @@ const menuMotion = {
       },
     };
 
-/* features/chat/perf-boost.js — Offscreen content-visibility & session-switch load shedding */
+/* features/chat/perf-boost.js — Offscreen content-visibility, session load shedding & GPU-only sidebar/rightbar motion */
     const perfBoost = {
       id: 'perf-boost',
-      title: '对话与长文件性能优化',
+      title: '对话与侧栏性能优化',
       defaultOn: true,
       setup(env) {
         const doc = document;
@@ -6738,6 +6738,17 @@ const menuMotion = {
             '  content-visibility: auto;',
             '  contain-intrinsic-size: auto 20px;',
             '}',
+            /* Eliminate layout-thrashing grid-template-columns animation when opening/closing
+               left sidebar or right file/code sidebar; use GPU-only drawer curve instead. */
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_handle"] {',
+            '  transition: none !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer] [class*="mP3x-q_sidebarCol"],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer][data-sidebar-collapsed] [class*="mP3x-q_sidebarCol"] {',
+            '  transition-duration: var(--b-dur-drawer, 245ms) !important;',
+            '  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
             'html[data-beautify-perf="1"][data-beauty-switching="1"] [data-terminal][data-running]::after {',
             '  animation-play-state: paused !important;',
             '}',
@@ -6748,14 +6759,19 @@ const menuMotion = {
             '  -webkit-backdrop-filter: none !important;',
             '  backdrop-filter: none !important;',
             '}',
+            '@media (prefers-reduced-motion: reduce) {',
+            '  html[data-beautify-perf="1"] [class*="mP3x-q_frame"] * { animation: none !important; }',
+            '}',
           ].join('\n'),
           'beauty-perf-boost-style',
         );
 
         let lastSession = '';
         let switchTimer = 0;
+        let lastRightCollapsed = null;
+        let lastLeftCollapsed = null;
 
-        const markSwitching = () => {
+        const markSwitching = (ms = 180) => {
           root.setAttribute('data-beauty-switching', '1');
           window.__dshBeautifySwitching = true;
           if (switchTimer) clearTimeout(switchTimer);
@@ -6763,27 +6779,88 @@ const menuMotion = {
             switchTimer = 0;
             root.removeAttribute('data-beauty-switching');
             window.__dshBeautifySwitching = false;
-          }, 180);
+          }, ms);
+        };
+
+        const animatePane = (el, fromX, dur) => {
+          if (!el || !el.isConnected || typeof el.animate !== 'function') return;
+          if (prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
+          if (el.__beautyPaneAnim) {
+            try { el.__beautyPaneAnim.cancel(); } catch (_) {}
+          }
+          const anim = el.animate(
+            [
+              { opacity: 0.01, transform: 'translate3d(' + fromX + 'px, 0, 0)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+            ],
+            { duration: dur, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+          );
+          el.__beautyPaneAnim = anim;
+          anim.onfinish = () => { if (el.__beautyPaneAnim === anim) el.__beautyPaneAnim = null; };
+          anim.oncancel = () => { if (el.__beautyPaneAnim === anim) el.__beautyPaneAnim = null; };
+        };
+
+        const getDrawerDur = () => {
+          const raw = getComputedStyle(root).getPropertyValue('--b-dur-drawer');
+          return Math.max(120, Math.round(parseFloat(raw) || 245));
         };
 
         const mo = new MutationObserver((records) => {
           for (const r of records) {
             const target = r.target;
             if (!target || target.nodeType !== 1) continue;
-            const sess = target.getAttribute('data-conversation-session') || '';
-            if (sess && sess !== lastSession) {
-              lastSession = sess;
-              markSwitching();
-              break;
+            if (r.attributeName === 'data-conversation-session') {
+              const sess = target.getAttribute('data-conversation-session') || '';
+              if (sess && sess !== lastSession) {
+                lastSession = sess;
+                markSwitching(180);
+                break;
+              }
+            } else if (r.attributeName === 'data-rightbar-collapsed') {
+              const collapsed = target.hasAttribute('data-rightbar-collapsed');
+              if (lastRightCollapsed !== null && collapsed !== lastRightCollapsed) {
+                const dur = getDrawerDur();
+                markSwitching(dur);
+                if (!collapsed) {
+                  const rightCol = target.querySelector('[class*="mP3x-q_rightbarCol"]');
+                  requestAnimationFrame(() => animatePane(rightCol, 18, dur));
+                } else {
+                  const centerCol = target.querySelector('[class*="mP3x-q_centerCol"]');
+                  if (centerCol && typeof centerCol.animate === 'function' && !prefersReducedMotion() && configApi.get('motion', 'balanced') !== 'off') {
+                    centerCol.animate(
+                      [{ opacity: 0.92 }, { opacity: 1 }],
+                      { duration: Math.round(dur * 0.7), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+                    );
+                  }
+                }
+              }
+              lastRightCollapsed = collapsed;
+            } else if (r.attributeName === 'data-sidebar-collapsed') {
+              const collapsed = target.hasAttribute('data-sidebar-collapsed');
+              if (lastLeftCollapsed !== null && collapsed !== lastLeftCollapsed && !target.hasAttribute('data-sidebar-drawer')) {
+                const dur = getDrawerDur();
+                markSwitching(dur);
+                if (!collapsed) {
+                  const leftCol = target.querySelector('[class*="mP3x-q_sidebarCol"]');
+                  requestAnimationFrame(() => animatePane(leftCol, -16, dur));
+                }
+              }
+              lastLeftCollapsed = collapsed;
             }
           }
         });
+
+        const frame = doc.querySelector('[class*="mP3x-q_frame"]');
+        if (frame) {
+          lastRightCollapsed = frame.hasAttribute('data-rightbar-collapsed');
+          lastLeftCollapsed = frame.hasAttribute('data-sidebar-collapsed');
+        }
 
         if (doc.body) {
           mo.observe(doc.body, {
             attributes: true,
             subtree: true,
-            attributeFilter: ['data-conversation-session'],
+            attributeFilter: ['data-conversation-session', 'data-rightbar-collapsed', 'data-sidebar-collapsed'],
           });
         }
 
