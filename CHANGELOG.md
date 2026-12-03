@@ -2,6 +2,11 @@
 
 > `0.x.y` versions are public beta releases; `1.0.0` will mark the first stable release.
 
+## v0.1.2 (2026-12-03)
+
+### Fixed
+- **Effort Slider Dragging**: Removed the capture-phase `stopPropagation()` on `document` that blocked pointer events from reaching the slider track, restoring smooth dragging while keeping bubble-phase guards and auto-reopen protection intact.
+
 ## v0.1.1 (2026-12-03)
 
 ### Fixed & Polished

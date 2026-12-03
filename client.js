@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.1.1';
+    const VERSION = '0.1.2';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -4619,20 +4619,6 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           }
           return m;
         };
-
-        /* Capture-phase guard so clicks/drags inside .ces-wrap never trigger host outside-click menu dismissal. */
-        for (const evType of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
-          env.on(
-            doc,
-            evType,
-            (e) => {
-              if (e.target && e.target.closest && e.target.closest('.ces-wrap')) {
-                e.stopPropagation();
-              }
-            },
-            true,
-          );
-        }
 
         const reopenMenuIfDismissed = (triggerAnchor) => {
           setTimeout(() => {

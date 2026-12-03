@@ -222,20 +222,6 @@
           return m;
         };
 
-        /* Capture-phase guard so clicks/drags inside .ces-wrap never trigger host outside-click menu dismissal. */
-        for (const evType of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
-          env.on(
-            doc,
-            evType,
-            (e) => {
-              if (e.target && e.target.closest && e.target.closest('.ces-wrap')) {
-                e.stopPropagation();
-              }
-            },
-            true,
-          );
-        }
-
         const reopenMenuIfDismissed = (triggerAnchor) => {
           setTimeout(() => {
             if (doc.querySelector('[class*="_9r0rkG_menu"]')) return;
