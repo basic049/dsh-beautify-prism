@@ -357,12 +357,41 @@
             if (pct === null && used === null && totalTokens === null && tps === null && turns === null && breakdownItems.length === 0) return null;
             return { used, limit, pct, totalTokens, cacheHit, cacheRead, uncachedInput, tps, turns, steps, breakdown: breakdownItems };
           };
+          let latestProjection = null;
+          try {
+            ctx.inject(['sessionProjections'], (pctx) => {
+              const sp = pctx.sessionProjections;
+              const readProj = () => {
+                const sid = activeSessionId();
+                if (!sid || !sp) return null;
+                for (const fn of ['get', 'forSession', 'getSnapshot', 'projectionFor']) {
+                  if (typeof sp[fn] === 'function') {
+                    const v = sp[fn](sid);
+                    if (v) return v && typeof v.getSnapshot === 'function' ? v.getSnapshot() : v;
+                  }
+                }
+                if (sp.byId && sp.byId[sid]) return sp.byId[sid];
+                return null;
+              };
+              latestProjection = readProj;
+              if (sp && typeof sp.subscribe === 'function') {
+                try {
+                  const u = sp.subscribe(() => window.dispatchEvent(new CustomEvent(NS + ':context-update')));
+                  pctx.effect(() => () => { if (typeof u === 'function') u(); });
+                } catch (_) {}
+              }
+            });
+          } catch (_) {}
           window.__dshBeautifyContext = {
             snapshot() {
               try {
                 const sid = activeSessionId();
                 if (!sid || !sessions) return null;
                 const candidates = [];
+                if (typeof latestProjection === 'function') {
+                  const p = latestProjection();
+                  if (p) candidates.push(p);
+                }
                 const snap = typeof sessions.getSnapshot === 'function' ? sessions.getSnapshot() : null;
                 if (snap && snap.byId && snap.byId[sid]) candidates.push(snap.byId[sid]);
                 if (sessions.byId && sessions.byId[sid]) candidates.push(sessions.byId[sid]);

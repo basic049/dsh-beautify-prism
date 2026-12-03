@@ -415,36 +415,24 @@
             frameId = raf(step);
           };
 
-          const commit = (targetIdx, immediate) => {
+          let pendingEffortId = lastCommittedId;
+          const flushPending = () => {
+            if (pendingEffortId && pendingEffortId !== lastCommittedId) {
+              const targetId = pendingEffortId;
+              lastCommittedId = targetId;
+              if (api && typeof api.selectEffort === 'function') api.selectEffort(targetId);
+            }
+          };
+
+          const commit = (targetIdx) => {
             const clamped = clamp(Math.round(targetIdx), 0, efforts.length - 1);
             const chosen = efforts[clamped];
-            if (!chosen || chosen.id === lastCommittedId) return;
-            const send = () => {
-              if (!chosen || chosen.id === lastCommittedId) return;
-              lastCommittedId = chosen.id;
-              menu.setAttribute('data-beauty-effort-committing', '1');
-              const rect = menu.getBoundingClientRect();
-              if (rect.width > 0 && !menu.style.left) {
-                menu.style.left = Math.round(rect.left) + 'px';
-              }
-              if (busyTimer) clearTimeout(busyTimer);
-              busyTimer = setTimeout(() => {
-                busyTimer = 0;
-                if (menu.isConnected) menu.removeAttribute('data-beauty-effort-committing');
-              }, 450);
-              if (api && typeof api.selectEffort === 'function') {
-                const triggerBtn = doc.querySelector('[data-composer-card] button[aria-haspopup="menu"][aria-expanded="true"]') ||
-                  doc.querySelector('[data-composer-card] button[aria-haspopup="menu"]');
-                api.selectEffort(chosen.id);
-                reopenMenuIfDismissed(triggerBtn);
-              }
-            };
-            if (commitTimer) {
-              clearTimeout(commitTimer);
-              commitTimer = 0;
-            }
-            if (immediate) send();
-            else commitTimer = setTimeout(() => { commitTimer = 0; send(); }, 120);
+            if (!chosen) return;
+            /* Decoupled from live menu re-render: store pendingEffortId locally while menu is open
+               so dragging/picking never reloads or jerks the model list, then flush on menu close. */
+            pendingEffortId = chosen.id;
+            const triggerEffort = doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
+            if (triggerEffort) triggerEffort.textContent = chosen.name;
           };
 
           paint(motion.x, idx);
@@ -525,10 +513,14 @@
 
           menu.appendChild(wrap);
           activeFooter = wrap;
+          activeFooter.__flushPending = flushPending;
         }
 
         function scan() {
           if (activeFooter && !activeFooter.isConnected) {
+            if (typeof activeFooter.__flushPending === 'function') {
+              try { activeFooter.__flushPending(); } catch (_) {}
+            }
             activeFooter = null;
             clearTimers();
           }
@@ -544,16 +536,6 @@
           }
 
           if (hasModels) {
-            if (!menu.hasAttribute('data-beauty-model-replayed')) {
-              menu.setAttribute('data-beauty-model-replayed', '1');
-              const surface = menu.closest('[data-beauty-surface="1"]') || menu;
-              if (surface && configApi.get('motion', 'balanced') !== 'off' && !prefersReducedMotion()) {
-                surface.removeAttribute('data-beauty-settled');
-                surface.style.animation = 'none';
-                void surface.offsetWidth;
-                surface.style.animation = '';
-              }
-            }
             buildFooter(menu);
           }
         }

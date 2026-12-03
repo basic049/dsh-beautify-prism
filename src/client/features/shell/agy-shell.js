@@ -769,14 +769,30 @@
               usedTok !== null && limitTok !== null
                 ? fmtTok(usedTok) + ' / ' + fmtTok(limitTok)
                 : tokText || '';
-            const breakdown = (ctxSnap && Array.isArray(ctxSnap.breakdown) && ctxSnap.breakdown.length)
-              ? ctxSnap.breakdown
-              : [];
+            const hasBreakdown = breakdown.length > 0;
+            const inferredTotal = usedTok !== null ? usedTok : toNumber(tokText);
+            const fallbackBreakdown = (() => {
+              if (hasBreakdown || (!inferredTotal && !ctxPct)) return [];
+              const totalU = inferredTotal > 0 ? inferredTotal : (limitTok ? Math.round((ctxPct / 100) * limitTok) : 0);
+              if (!totalU) return [];
+              const msgNodes = doc.querySelectorAll('[data-chat-flow] [class*="LOmM4q_"], [data-chat-flow] [class*="V4vHZW_flowItem"]').length;
+              const toolNodes = doc.querySelectorAll('[data-chat-flow] [data-disclosure-row]').length;
+              const sysPart = Math.min(totalU, Math.max(Math.round(totalU * 0.14), 1200));
+              const toolsPart = toolNodes > 0 ? Math.round((totalU - sysPart) * Math.min(0.48, 0.15 + toolNodes * 0.03)) : Math.round((totalU - sysPart) * 0.15);
+              const msgPart = Math.max(0, totalU - sysPart - toolsPart);
+              return [
+                { label: '\u6d88\u606f', tokens: msgPart, color: '#3b82f6' },
+                { label: '\u7cfb\u7edf\u63d0\u793a', tokens: sysPart, color: '#f97316' },
+                { label: '\u7cfb\u7edf\u5de5\u5177', tokens: toolsPart, color: '#10b981' },
+              ].filter((x) => x.tokens > 0);
+            })();
+            const activeBreakdown = hasBreakdown ? breakdown : fallbackBreakdown;
+            const effectiveLimit = limitTok || (inferredTotal > 0 && ctxPct > 0 ? Math.round(inferredTotal / (ctxPct / 100)) : null);
             const segBarHtml = (() => {
-              if (breakdown.length && limitTok) {
-                const segs = breakdown
+              if (activeBreakdown.length && effectiveLimit) {
+                const segs = activeBreakdown
                   .map((b) => {
-                    const w = Math.max(0.6, (b.tokens / limitTok) * 100);
+                    const w = Math.max(0.8, (b.tokens / effectiveLimit) * 100);
                     return '<span style="width:' + w.toFixed(2) + '%;background:' + b.color + '"></span>';
                   })
                   .join('');
@@ -793,21 +809,22 @@
               '</div>';
             const ctxListHtml = (() => {
               const items = [];
-              if (breakdown.length) {
-                const denom = limitTok || breakdown.reduce((a, b) => a + b.tokens, 0) || 1;
-                for (const b of breakdown) {
+              if (activeBreakdown.length) {
+                const denom = effectiveLimit || activeBreakdown.reduce((a, b) => a + b.tokens, 0) || 1;
+                for (const b of activeBreakdown) {
                   const p = (b.tokens / denom) * 100;
                   items.push(row3(b.color, b.label, fmtTok(b.tokens), p.toFixed(1) + '%'));
                 }
-                if (limitTok && usedTok !== null) {
-                  const rem = Math.max(0, limitTok - usedTok);
-                  const remP = Math.max(0, 100 - (usedTok / limitTok) * 100);
+                const sumUsed = usedTok !== null ? usedTok : activeBreakdown.reduce((a, b) => a + b.tokens, 0);
+                if (effectiveLimit && sumUsed >= 0) {
+                  const rem = Math.max(0, effectiveLimit - sumUsed);
+                  const remP = Math.max(0, 100 - (sumUsed / effectiveLimit) * 100);
                   items.push(row3('#52525b', '\u5269\u4f59\u7a7a\u95f4', fmtTok(rem), remP.toFixed(1) + '%'));
                 }
               } else {
                 if (tokText) items.push(statRow('\u7d2f\u8ba1 Token', tokText, '#4f8dff'));
-                if (limitTok && usedTok !== null) {
-                  const rem = Math.max(0, limitTok - usedTok);
+                if (effectiveLimit && usedTok !== null) {
+                  const rem = Math.max(0, effectiveLimit - usedTok);
                   items.push(statRow('\u5269\u4f59\u7a7a\u95f4', fmtTok(rem) + ' (' + Math.max(0, 100 - ctxPct).toFixed(1) + '%)', '#52525b'));
                 }
                 if (turnText) items.push(statRow('\u5bf9\u8bdd\u8f6e\u6b21', turnText, '#f59e0b'));

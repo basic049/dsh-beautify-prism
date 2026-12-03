@@ -2,6 +2,14 @@
 
 > `0.x.y` versions are public beta releases; `1.0.0` will mark the first stable release.
 
+## v0.1.3 (2026-12-03)
+
+### Fixed
+- **Decoupled Effort Slider**: Effort dragging updates locally at 60fps without mutating host store mid-drag, eliminating model-list flicker/jitter and premature menu dismissal; selected effort flushes seamlessly when the menu closes.
+- **Clean Menu Entrance**: Removed duplicate `data-beauty-model-replayed` animation resets that caused intermittent model menu flicker.
+- **Clickable Breadcrumb Directory Picker**: Restored clickable path breadcrumbs + searchable directory popover in `sidebar-file-nav` (with zero extra horizontal strip) so files can be switched smoothly from the path bar.
+- **Context Window Breakdown**: Added `sessionProjections` Cordis bridge + proportional message/system/tools breakdown fallback when host detailed buckets are unavailable.
+
 ## v0.1.2 (2026-12-03)
 
 ### Fixed

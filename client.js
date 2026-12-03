@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.1.2';
+    const VERSION = '0.1.3';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -3961,14 +3961,30 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
               usedTok !== null && limitTok !== null
                 ? fmtTok(usedTok) + ' / ' + fmtTok(limitTok)
                 : tokText || '';
-            const breakdown = (ctxSnap && Array.isArray(ctxSnap.breakdown) && ctxSnap.breakdown.length)
-              ? ctxSnap.breakdown
-              : [];
+            const hasBreakdown = breakdown.length > 0;
+            const inferredTotal = usedTok !== null ? usedTok : toNumber(tokText);
+            const fallbackBreakdown = (() => {
+              if (hasBreakdown || (!inferredTotal && !ctxPct)) return [];
+              const totalU = inferredTotal > 0 ? inferredTotal : (limitTok ? Math.round((ctxPct / 100) * limitTok) : 0);
+              if (!totalU) return [];
+              const msgNodes = doc.querySelectorAll('[data-chat-flow] [class*="LOmM4q_"], [data-chat-flow] [class*="V4vHZW_flowItem"]').length;
+              const toolNodes = doc.querySelectorAll('[data-chat-flow] [data-disclosure-row]').length;
+              const sysPart = Math.min(totalU, Math.max(Math.round(totalU * 0.14), 1200));
+              const toolsPart = toolNodes > 0 ? Math.round((totalU - sysPart) * Math.min(0.48, 0.15 + toolNodes * 0.03)) : Math.round((totalU - sysPart) * 0.15);
+              const msgPart = Math.max(0, totalU - sysPart - toolsPart);
+              return [
+                { label: '\u6d88\u606f', tokens: msgPart, color: '#3b82f6' },
+                { label: '\u7cfb\u7edf\u63d0\u793a', tokens: sysPart, color: '#f97316' },
+                { label: '\u7cfb\u7edf\u5de5\u5177', tokens: toolsPart, color: '#10b981' },
+              ].filter((x) => x.tokens > 0);
+            })();
+            const activeBreakdown = hasBreakdown ? breakdown : fallbackBreakdown;
+            const effectiveLimit = limitTok || (inferredTotal > 0 && ctxPct > 0 ? Math.round(inferredTotal / (ctxPct / 100)) : null);
             const segBarHtml = (() => {
-              if (breakdown.length && limitTok) {
-                const segs = breakdown
+              if (activeBreakdown.length && effectiveLimit) {
+                const segs = activeBreakdown
                   .map((b) => {
-                    const w = Math.max(0.6, (b.tokens / limitTok) * 100);
+                    const w = Math.max(0.8, (b.tokens / effectiveLimit) * 100);
                     return '<span style="width:' + w.toFixed(2) + '%;background:' + b.color + '"></span>';
                   })
                   .join('');
@@ -3985,21 +4001,22 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
               '</div>';
             const ctxListHtml = (() => {
               const items = [];
-              if (breakdown.length) {
-                const denom = limitTok || breakdown.reduce((a, b) => a + b.tokens, 0) || 1;
-                for (const b of breakdown) {
+              if (activeBreakdown.length) {
+                const denom = effectiveLimit || activeBreakdown.reduce((a, b) => a + b.tokens, 0) || 1;
+                for (const b of activeBreakdown) {
                   const p = (b.tokens / denom) * 100;
                   items.push(row3(b.color, b.label, fmtTok(b.tokens), p.toFixed(1) + '%'));
                 }
-                if (limitTok && usedTok !== null) {
-                  const rem = Math.max(0, limitTok - usedTok);
-                  const remP = Math.max(0, 100 - (usedTok / limitTok) * 100);
+                const sumUsed = usedTok !== null ? usedTok : activeBreakdown.reduce((a, b) => a + b.tokens, 0);
+                if (effectiveLimit && sumUsed >= 0) {
+                  const rem = Math.max(0, effectiveLimit - sumUsed);
+                  const remP = Math.max(0, 100 - (sumUsed / effectiveLimit) * 100);
                   items.push(row3('#52525b', '\u5269\u4f59\u7a7a\u95f4', fmtTok(rem), remP.toFixed(1) + '%'));
                 }
               } else {
                 if (tokText) items.push(statRow('\u7d2f\u8ba1 Token', tokText, '#4f8dff'));
-                if (limitTok && usedTok !== null) {
-                  const rem = Math.max(0, limitTok - usedTok);
+                if (effectiveLimit && usedTok !== null) {
+                  const rem = Math.max(0, effectiveLimit - usedTok);
                   items.push(statRow('\u5269\u4f59\u7a7a\u95f4', fmtTok(rem) + ' (' + Math.max(0, 100 - ctxPct).toFixed(1) + '%)', '#52525b'));
                 }
                 if (turnText) items.push(statRow('\u5bf9\u8bdd\u8f6e\u6b21', turnText, '#f59e0b'));
@@ -4813,36 +4830,24 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             frameId = raf(step);
           };
 
-          const commit = (targetIdx, immediate) => {
+          let pendingEffortId = lastCommittedId;
+          const flushPending = () => {
+            if (pendingEffortId && pendingEffortId !== lastCommittedId) {
+              const targetId = pendingEffortId;
+              lastCommittedId = targetId;
+              if (api && typeof api.selectEffort === 'function') api.selectEffort(targetId);
+            }
+          };
+
+          const commit = (targetIdx) => {
             const clamped = clamp(Math.round(targetIdx), 0, efforts.length - 1);
             const chosen = efforts[clamped];
-            if (!chosen || chosen.id === lastCommittedId) return;
-            const send = () => {
-              if (!chosen || chosen.id === lastCommittedId) return;
-              lastCommittedId = chosen.id;
-              menu.setAttribute('data-beauty-effort-committing', '1');
-              const rect = menu.getBoundingClientRect();
-              if (rect.width > 0 && !menu.style.left) {
-                menu.style.left = Math.round(rect.left) + 'px';
-              }
-              if (busyTimer) clearTimeout(busyTimer);
-              busyTimer = setTimeout(() => {
-                busyTimer = 0;
-                if (menu.isConnected) menu.removeAttribute('data-beauty-effort-committing');
-              }, 450);
-              if (api && typeof api.selectEffort === 'function') {
-                const triggerBtn = doc.querySelector('[data-composer-card] button[aria-haspopup="menu"][aria-expanded="true"]') ||
-                  doc.querySelector('[data-composer-card] button[aria-haspopup="menu"]');
-                api.selectEffort(chosen.id);
-                reopenMenuIfDismissed(triggerBtn);
-              }
-            };
-            if (commitTimer) {
-              clearTimeout(commitTimer);
-              commitTimer = 0;
-            }
-            if (immediate) send();
-            else commitTimer = setTimeout(() => { commitTimer = 0; send(); }, 120);
+            if (!chosen) return;
+            /* Decoupled from live menu re-render: store pendingEffortId locally while menu is open
+               so dragging/picking never reloads or jerks the model list, then flush on menu close. */
+            pendingEffortId = chosen.id;
+            const triggerEffort = doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
+            if (triggerEffort) triggerEffort.textContent = chosen.name;
           };
 
           paint(motion.x, idx);
@@ -4923,10 +4928,14 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
 
           menu.appendChild(wrap);
           activeFooter = wrap;
+          activeFooter.__flushPending = flushPending;
         }
 
         function scan() {
           if (activeFooter && !activeFooter.isConnected) {
+            if (typeof activeFooter.__flushPending === 'function') {
+              try { activeFooter.__flushPending(); } catch (_) {}
+            }
             activeFooter = null;
             clearTimers();
           }
@@ -4942,16 +4951,6 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           }
 
           if (hasModels) {
-            if (!menu.hasAttribute('data-beauty-model-replayed')) {
-              menu.setAttribute('data-beauty-model-replayed', '1');
-              const surface = menu.closest('[data-beauty-surface="1"]') || menu;
-              if (surface && configApi.get('motion', 'balanced') !== 'off' && !prefersReducedMotion()) {
-                surface.removeAttribute('data-beauty-settled');
-                surface.style.animation = 'none';
-                void surface.offsetWidth;
-                surface.style.animation = '';
-              }
-            }
             buildFooter(menu);
           }
         }
@@ -9566,7 +9565,7 @@ const menuMotion = {
       },
     };
 
-/* features/sidebar-file-nav.js — lightweight breadcrumb explorer & directory quick-picker (no extra strip/sub-panes) */
+/* features/sidebar-file-nav.js — clickable path breadcrumbs + searchable directory popover (no extra horizontal strip) */
     const sidebarFileNav = {
       id: 'sidebar-file-nav',
       title: '右侧边栏文件路径导航',
@@ -9594,35 +9593,20 @@ const menuMotion = {
             '  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
             '.beauty-fnav-crumbs {',
-            '  display: flex;',
-            '  align-items: center;',
-            '  gap: 2px;',
-            '  flex: 1 1 auto;',
-            '  min-width: 0;',
-            '  overflow-x: auto;',
-            '  scrollbar-width: none;',
-            '  padding-right: 6px;',
+            '  display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0;',
+            '  overflow-x: auto; scrollbar-width: none; padding-right: 6px;',
             '}',
             '.beauty-fnav-crumbs::-webkit-scrollbar { display: none; }',
             '.beauty-fnav-crumb {',
-            '  display: inline-flex;',
-            '  align-items: center;',
-            '  gap: 5px;',
-            '  height: 24px;',
-            '  padding: 0 6px;',
-            '  border: none;',
-            '  border-radius: 6px;',
-            '  background: transparent;',
+            '  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px;',
+            '  border: none; border-radius: 6px; background: transparent;',
             '  color: var(--dsw-alias-label-secondary, #64748b);',
             '  font: 400 12px/1 var(--dsw-font-family, system-ui, sans-serif);',
-            '  white-space: nowrap;',
-            '  cursor: pointer;',
-            '  flex: none;',
+            '  white-space: nowrap; cursor: pointer; flex: none;',
             '  transition: background-color 130ms ease, color 130ms ease, transform 110ms cubic-bezier(0.23, 1, 0.32, 1);',
             '}',
             '.beauty-fnav-crumb[data-current="1"] {',
-            '  color: var(--dsw-alias-label-primary, #0f172a);',
-            '  font-weight: 500;',
+            '  color: var(--dsw-alias-label-primary, #0f172a); font-weight: 500;',
             '}',
             'body[data-ds-dark-theme] .beauty-fnav-crumb[data-current="1"] {',
             '  color: var(--dsw-alias-label-primary, #f2f4f8);',
@@ -9635,26 +9619,62 @@ const menuMotion = {
             '}',
             '.beauty-fnav-crumb:active { transform: scale(0.97); }',
             '.beauty-fnav-sep {',
-            '  color: var(--dsw-alias-label-tertiary, #94a3b8);',
-            '  opacity: 0.65;',
-            '  font-size: 12px;',
-            '  user-select: none;',
-            '  flex: none;',
+            '  color: var(--dsw-alias-label-tertiary, #94a3b8); opacity: 0.65; font-size: 12px; user-select: none; flex: none;',
             '}',
+            '.beauty-fnav-drop {',
+            '  position: fixed; z-index: 2147482100; width: 280px; max-width: min(340px, 90vw); max-height: 360px;',
+            '  display: flex; flex-direction: column; border-radius: 10px;',
+            '  border: 1px solid var(--b-agy-line-strong, rgba(15, 23, 42, 0.14));',
+            '  background: var(--dsw-alias-bg-layer-2, #ffffff);',
+            '  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.22), 0 1px 3px rgba(15, 23, 42, 0.08);',
+            '  color: var(--dsw-alias-label-primary, #0f172a); overflow: hidden;',
+            '  animation: beauty-fnav-drop-in var(--b-dur-pop, 180ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
+            '}',
+            'body[data-ds-dark-theme] .beauty-fnav-drop {',
+            '  background: var(--dsw-alias-bg-layer-2, #17181e); border-color: rgba(255, 255, 255, 0.14);',
+            '  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);',
+            '  color: var(--dsw-alias-label-primary, #f2f4f8);',
+            '}',
+            '@keyframes beauty-fnav-drop-in {',
+            '  from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.97); }',
+            '  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }',
+            '}',
+            '.beauty-fnav-drop-head {',
+            '  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px;',
+            '  border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.08));',
+            '  font-size: 11px; color: var(--dsw-alias-label-tertiary, #64748b);',
+            '}',
+            '.beauty-fnav-drop-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }',
+            '.beauty-fnav-drop-search-wrap { padding: 6px 8px 4px; border-bottom: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.06)); }',
+            '.beauty-fnav-drop-search {',
+            '  width: 100%; box-sizing: border-box; height: 26px; padding: 0 8px; border-radius: 6px;',
+            '  border: 1px solid var(--b-agy-line, rgba(15, 23, 42, 0.1));',
+            '  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);',
+            '  color: inherit; font: 400 12px/1 var(--dsw-font-family, system-ui, sans-serif); outline: none;',
+            '}',
+            '.beauty-fnav-drop-search:focus { border-color: var(--b-accent, #4f8dff); }',
+            '.beauty-fnav-drop-list { overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 1px; }',
+            '.beauty-fnav-drop-item {',
+            '  display: flex; align-items: center; gap: 7px; width: 100%; padding: 5px 8px; border: none; border-radius: 6px;',
+            '  background: transparent; color: inherit; font: 400 12px/18px var(--dsw-font-family, system-ui, sans-serif);',
+            '  text-align: left; cursor: pointer; transition: background-color 100ms ease;',
+            '}',
+            '@media (hover: hover) and (pointer: fine) {',
+            '  .beauty-fnav-drop-item:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); }',
+            '}',
+            '.beauty-fnav-drop-item[data-hl="1"] { background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }',
+            '.beauty-fnav-drop-item[data-active="1"] { background: color-mix(in srgb, var(--b-accent, #4f8dff) 14%, transparent); font-weight: 500; }',
+            '.beauty-fnav-drop-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+            '.beauty-fnav-drop-chev { color: var(--dsw-alias-label-tertiary); font-size: 11px; flex: none; }',
+            '.beauty-fnav-drop-empty { padding: 14px 8px; text-align: center; font-size: 12px; color: var(--dsw-alias-label-tertiary); }',
             '.beauty-fnav-ic {',
-            '  display: inline-flex;',
-            '  align-items: center;',
-            '  justify-content: center;',
-            '  width: 13px;',
-            '  height: 13px;',
-            '  flex: none;',
+            '  display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; flex: none;',
             '  color: var(--ft-light, currentColor);',
             '}',
-            'body[data-ds-dark-theme] .beauty-fnav-ic {',
-            '  color: var(--ft-dark, currentColor);',
-            '}',
+            'body[data-ds-dark-theme] .beauty-fnav-ic { color: var(--ft-dark, currentColor); }',
             '.beauty-fnav-ic svg { width: 13px; height: 13px; display: block; }',
             '@media (prefers-reduced-motion: reduce) {',
+            '  .beauty-fnav-drop { animation: none !important; }',
             '  .beauty-fnav-crumb, html[data-beautify-file-nav="1"] [data-textpreview-content] { transition-duration: 1ms !important; transform: none !important; }',
             '}',
           ].join('\n'),
@@ -9667,8 +9687,10 @@ const menuMotion = {
           '</svg>';
 
         const normSlash = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+        const byNatural = new Intl.Collator(void 0, { numeric: true, sensitivity: 'base' });
         const hosts = new Map();
         const iconCache = new Map();
+        let activeDrop = null;
 
         const iconNode = (fileName, isDir) => {
           if (isDir) {
@@ -9702,6 +9724,171 @@ const menuMotion = {
             iconCache.set(key, tpl);
           }
           return tpl.cloneNode(true);
+        };
+
+        const closeDrop = () => {
+          if (activeDrop && activeDrop.parentNode) activeDrop.remove();
+          activeDrop = null;
+        };
+
+        const openWithFade = (preview, sessionId, filePath) => {
+          const filesApi = window.__dshBeautifyFiles;
+          if (!filesApi || !sessionId) return;
+          const content = preview && preview.querySelector('[data-textpreview-content]');
+          if (content) {
+            content.setAttribute('data-beauty-switching', '1');
+            setTimeout(() => {
+              if (content.isConnected) content.removeAttribute('data-beauty-switching');
+            }, 180);
+          }
+          filesApi.openFile(sessionId, filePath, { newTab: false });
+        };
+
+        const openDirDropdown = async (anchorEl, dirPath, state) => {
+          const filesApi = window.__dshBeautifyFiles;
+          if (!filesApi) return;
+          const { sessionId, cwd } = filesApi.getSessionInfo();
+          if (!sessionId) return;
+
+          closeDrop();
+          const drop = doc.createElement('div');
+          drop.className = 'beauty-fnav-drop';
+          drop.setAttribute('data-beautify-owned', '');
+          doc.body.appendChild(drop);
+          activeDrop = drop;
+
+          const ar = anchorEl.getBoundingClientRect();
+          drop.style.top = Math.round(ar.bottom + 6) + 'px';
+          drop.style.left = Math.round(clamp(ar.left, 12, Math.max(12, window.innerWidth - 292))) + 'px';
+
+          const renderDir = async (targetDir) => {
+            if (!drop.isConnected) return;
+            const normTarget = normSlash(targetDir);
+            drop.textContent = '';
+
+            const head = doc.createElement('div');
+            head.className = 'beauty-fnav-drop-head';
+            const title = doc.createElement('span');
+            title.className = 'beauty-fnav-drop-title';
+            title.textContent = normTarget.split('/').pop() || normTarget;
+            head.appendChild(title);
+            drop.appendChild(head);
+
+            const searchWrap = doc.createElement('div');
+            searchWrap.className = 'beauty-fnav-drop-search-wrap';
+            const searchInput = doc.createElement('input');
+            searchInput.type = 'text';
+            searchInput.className = 'beauty-fnav-drop-search';
+            searchInput.placeholder = '筛选文件夹或文件...';
+            searchWrap.appendChild(searchInput);
+            drop.appendChild(searchWrap);
+
+            const list = doc.createElement('div');
+            list.className = 'beauty-fnav-drop-list';
+            drop.appendChild(list);
+
+            const res = await filesApi.listDir(sessionId, normTarget, false);
+            if (!drop.isConnected) return;
+
+            const parentDir = cwd && normTarget !== cwd && normTarget.startsWith(cwd + '/')
+              ? (normTarget.slice(0, normTarget.lastIndexOf('/')) || cwd)
+              : null;
+
+            const dirs = res.entries.filter((x) => x.type === 'directory').sort((a, b) => byNatural.compare(a.name, b.name));
+            const files = res.entries.filter((x) => x.type === 'file').sort((a, b) => byNatural.compare(a.name, b.name));
+            const allItems = [
+              ...(parentDir ? [{ kind: 'up', name: '..', path: parentDir }] : []),
+              ...dirs.map((d) => ({ kind: 'dir', name: d.name, path: normTarget + '/' + d.name })),
+              ...files.map((f) => ({ kind: 'file', name: f.name, path: normTarget + '/' + f.name })),
+            ];
+
+            let hlIndex = 0;
+            let visibleItems = [];
+
+            const paintList = () => {
+              const q = searchInput.value.trim().toLowerCase();
+              visibleItems = q ? allItems.filter((it) => it.kind !== 'up' && it.name.toLowerCase().includes(q)) : allItems;
+              if (hlIndex >= visibleItems.length) hlIndex = Math.max(0, visibleItems.length - 1);
+              list.textContent = '';
+
+              if (visibleItems.length === 0) {
+                const empty = doc.createElement('div');
+                empty.className = 'beauty-fnav-drop-empty';
+                empty.textContent = '无匹配文件或目录';
+                list.appendChild(empty);
+                return;
+              }
+
+              visibleItems.forEach((it, idx) => {
+                const row = doc.createElement('button');
+                row.type = 'button';
+                row.className = 'beauty-fnav-drop-item';
+                if (idx === hlIndex) row.setAttribute('data-hl', '1');
+                if (it.kind === 'file' && normSlash(it.path) === normSlash(state.fullPath)) row.setAttribute('data-active', '1');
+                row.appendChild(iconNode(it.name, it.kind !== 'file'));
+                const name = doc.createElement('span');
+                name.className = 'beauty-fnav-drop-name';
+                name.textContent = it.name;
+                row.appendChild(name);
+                if (it.kind === 'dir') {
+                  const chev = doc.createElement('span');
+                  chev.className = 'beauty-fnav-drop-chev';
+                  chev.textContent = '›';
+                  row.appendChild(chev);
+                }
+                row.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  if (it.kind === 'file') {
+                    openWithFade(state.preview, sessionId, it.path);
+                    closeDrop();
+                  } else {
+                    renderDir(it.path);
+                  }
+                });
+                list.appendChild(row);
+              });
+            };
+
+            searchInput.addEventListener('input', () => {
+              hlIndex = 0;
+              paintList();
+            });
+            searchInput.addEventListener('keydown', (e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (visibleItems.length) {
+                  hlIndex = (hlIndex + 1) % visibleItems.length;
+                  paintList();
+                }
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (visibleItems.length) {
+                  hlIndex = (hlIndex - 1 + visibleItems.length) % visibleItems.length;
+                  paintList();
+                }
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const it = visibleItems[hlIndex];
+                if (!it) return;
+                if (it.kind === 'file') {
+                  openWithFade(state.preview, sessionId, it.path);
+                  closeDrop();
+                } else {
+                  renderDir(it.path);
+                }
+              } else if (e.key === 'Backspace' && !searchInput.value && parentDir) {
+                e.preventDefault();
+                renderDir(parentDir);
+              }
+            });
+
+            paintList();
+            requestAnimationFrame(() => {
+              if (searchInput.isConnected) searchInput.focus();
+            });
+          };
+
+          renderDir(dirPath);
         };
 
         const resolvePaths = (rawPath, cwd) => {
@@ -9743,16 +9930,24 @@ const menuMotion = {
           hostState.fullPath = fullPath;
           hostState.sessionId = sessionId;
 
+          const parentDir = fullPath.includes('/') ? fullPath.slice(0, fullPath.lastIndexOf('/')) : cwd;
+
           hostState.crumbs.textContent = '';
           const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
-          const rootBtn = doc.createElement('span');
+          const rootBtn = doc.createElement('button');
+          rootBtn.type = 'button';
           rootBtn.className = 'beauty-fnav-crumb';
           rootBtn.appendChild(iconNode(rootLabel, true));
           const rootTxt = doc.createElement('span');
           rootTxt.textContent = rootLabel;
           rootBtn.appendChild(rootTxt);
+          rootBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openDirDropdown(rootBtn, cwd || parentDir, hostState);
+          });
           hostState.crumbs.appendChild(rootBtn);
 
+          let acc = cwd || '';
           parts.forEach((seg, idx) => {
             const sep = doc.createElement('span');
             sep.className = 'beauty-fnav-sep';
@@ -9760,13 +9955,20 @@ const menuMotion = {
             hostState.crumbs.appendChild(sep);
 
             const isLast = idx === parts.length - 1;
-            const btn = doc.createElement('span');
+            acc = acc ? acc + '/' + seg : seg;
+            const segDir = isLast ? parentDir : acc;
+            const btn = doc.createElement('button');
+            btn.type = 'button';
             btn.className = 'beauty-fnav-crumb';
             if (isLast) btn.setAttribute('data-current', '1');
             btn.appendChild(iconNode(seg, !isLast));
             const txt = doc.createElement('span');
             txt.textContent = seg;
             btn.appendChild(txt);
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openDirDropdown(btn, segDir, hostState);
+            });
             hostState.crumbs.appendChild(btn);
           });
         };
@@ -9808,9 +10010,27 @@ const menuMotion = {
         mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
         scanAll();
 
+        env.on(
+          doc,
+          'pointerdown',
+          (e) => {
+            if (activeDrop && e.target && !activeDrop.contains(e.target)) closeDrop();
+          },
+          true,
+        );
+        env.on(
+          doc,
+          'keydown',
+          (e) => {
+            if (e.key === 'Escape' && activeDrop) closeDrop();
+          },
+          true,
+        );
+
         env.dispose(() => {
           mo.disconnect();
           if (rafId) cancelAnimationFrame(rafId);
+          closeDrop();
           iconCache.clear();
           for (const st of hosts.values()) {
             if (st.header && st.header.isConnected) st.header.removeAttribute('data-beauty-fnav-host');
@@ -10444,12 +10664,41 @@ const menuMotion = {
             if (pct === null && used === null && totalTokens === null && tps === null && turns === null && breakdownItems.length === 0) return null;
             return { used, limit, pct, totalTokens, cacheHit, cacheRead, uncachedInput, tps, turns, steps, breakdown: breakdownItems };
           };
+          let latestProjection = null;
+          try {
+            ctx.inject(['sessionProjections'], (pctx) => {
+              const sp = pctx.sessionProjections;
+              const readProj = () => {
+                const sid = activeSessionId();
+                if (!sid || !sp) return null;
+                for (const fn of ['get', 'forSession', 'getSnapshot', 'projectionFor']) {
+                  if (typeof sp[fn] === 'function') {
+                    const v = sp[fn](sid);
+                    if (v) return v && typeof v.getSnapshot === 'function' ? v.getSnapshot() : v;
+                  }
+                }
+                if (sp.byId && sp.byId[sid]) return sp.byId[sid];
+                return null;
+              };
+              latestProjection = readProj;
+              if (sp && typeof sp.subscribe === 'function') {
+                try {
+                  const u = sp.subscribe(() => window.dispatchEvent(new CustomEvent(NS + ':context-update')));
+                  pctx.effect(() => () => { if (typeof u === 'function') u(); });
+                } catch (_) {}
+              }
+            });
+          } catch (_) {}
           window.__dshBeautifyContext = {
             snapshot() {
               try {
                 const sid = activeSessionId();
                 if (!sid || !sessions) return null;
                 const candidates = [];
+                if (typeof latestProjection === 'function') {
+                  const p = latestProjection();
+                  if (p) candidates.push(p);
+                }
                 const snap = typeof sessions.getSnapshot === 'function' ? sessions.getSnapshot() : null;
                 if (snap && snap.byId && snap.byId[sid]) candidates.push(snap.byId[sid]);
                 if (sessions.byId && sessions.byId[sid]) candidates.push(sessions.byId[sid]);
