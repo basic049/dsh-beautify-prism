@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+tests/preview/.chrome-profile*/
+tests/preview/out/
+docs/host/
+docs/ref/

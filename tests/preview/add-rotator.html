@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>add-rotator harness</title>
+    <style>
+      /* 只复刻宿主加号按钮的真实外形（.GRgSLq_add），其余一律不写，保证测得的是插件那一层。 */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #f6f7f9;
+        font: 13px/1.4 system-ui, sans-serif;
+      }
+      body[data-dark] {
+        background: #17181c;
+      }
+      #stage {
+        padding: 26px;
+      }
+      [data-composer-card] {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 10px;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+      }
+      body[data-dark] [data-composer-card] {
+        background: #22242a;
+      }
+      button[aria-haspopup='listbox'] {
+        corner-shape: round;
+        background: #f1f2f4;
+        width: 28px;
+        height: 28px;
+        color: #1f2430;
+        cursor: pointer;
+        border: none;
+        border-radius: 999px;
+        flex: none;
+        place-items: center;
+        display: grid;
+      }
+      body[data-dark] button[aria-haspopup='listbox'] {
+        background: #2c2f36;
+        color: #e7e9ee;
+      }
+      /* 宿主图标用的是 IconPlusOutlineMedium(size 14)：14x14 描边加号。 */
+      svg {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div data-composer-card>
+        <button type="button" aria-label="input.commands" aria-haspopup="listbox" aria-expanded="false">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M7 2.4v9.2M2.4 7h9.2" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <script src="../../src/client/features/add-rotator.js"></script>
+    <script>
+      // 用真实源码里的 CSS 文本，避免「预览和线上不是同一份」。
+      let emitted = '';
+      addRotator.setup({
+        style(cssText, id) {
+          const el = document.createElement('style');
+          el.id = id;
+          el.textContent = cssText;
+          document.head.appendChild(el);
+          emitted += cssText;
+        },
+        on() {},
+        dispose() {},
+      });
+      window.__harness = {
+        btn: document.querySelector('button[aria-haspopup="listbox"]'),
+        cssLength: emitted.length,
+        set(open) {
+          this.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        },
+        read() {
+          const cs = getComputedStyle(this.btn);
+          return {
+            expanded: this.btn.getAttribute('aria-expanded'),
+            rotate: cs.rotate,
+            scale: cs.scale,
+            color: cs.color,
+            background: cs.backgroundColor,
+            boxShadow: cs.boxShadow,
+          };
+        },
+      };
+    </script>
+  </body>
+</html>

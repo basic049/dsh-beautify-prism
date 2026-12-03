@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>menu-motion harness</title>
+    <style>
+      /* 只求形状正确：一个贴着输入卡上方弹出的斜杠菜单（宿主 MenuView 的真实结构）。 */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #f0f1f4;
+        font: 13px/1.4 system-ui, sans-serif;
+      }
+      #wrap {
+        position: absolute;
+        left: 40px;
+        bottom: 40px;
+        width: 260px;
+      }
+      [data-composer-card] {
+        display: flex;
+        align-items: center;
+        padding: 8px 10px;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+      }
+      button[aria-haspopup='listbox'] {
+        width: 28px;
+        height: 28px;
+        border: none;
+        border-radius: 999px;
+        background: #f1f2f4;
+        display: grid;
+        place-items: center;
+      }
+      .menu {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(100% + 4px);
+        background: #fff;
+        border-radius: 14px;
+        box-shadow: 0 12px 30px -12px rgb(15 23 42 / 35%);
+        padding: 6px;
+        display: grid;
+        gap: 2px;
+      }
+      .menu button {
+        all: unset;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap" data-composer-card>
+      <button type="button" aria-haspopup="listbox" aria-expanded="false" id="trigger">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M7 2.4v9.2M2.4 7h9.2" />
+        </svg>
+      </button>
+    </div>
+    <!-- 43 用到的两个 bundle 级工具（真实环境里来自 10-core.js）。 -->
+    <script>
+      window.clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      window.raf = (fn) => window.requestAnimationFrame(fn);
+    </script>
+    <script src="../../src/client/features/menu-motion.js"></script>
+    <script>
+      const css = [];
+      const errors = [];
+      window.addEventListener('error', (e) => errors.push(String(e.message)));
+      try {
+        menuMotion.setup({
+          style(text, id) {
+            const el = document.createElement('style');
+            el.id = id;
+            el.textContent = text;
+            document.head.appendChild(el);
+            css.push(text);
+          },
+          on(t, type, fn, opts) {
+            t.addEventListener(type, fn, opts);
+          },
+          dispose() {},
+        });
+      } catch (err) {
+        errors.push('setup threw: ' + err.message);
+      }
+
+      window.__menu = {
+        css: css.join('\n').length,
+        errors,
+        open() {
+          const card = document.getElementById('wrap');
+          const el = document.createElement('div');
+          el.className = 'menu';
+          el.setAttribute('role', 'menu');
+          el.innerHTML =
+            '<div role="listbox">' +
+            '<button type="button">/ 命令</button>' +
+            '<button type="button">/ 模型</button>' +
+            '<button type="button">/ 记忆</button>' +
+            '</div>';
+          card.appendChild(el);
+          document.getElementById('trigger').setAttribute('aria-expanded', 'true');
+          return el;
+        },
+        close() {
+          const el = document.querySelector('#wrap .menu');
+          if (el) el.remove();
+          document.getElementById('trigger').setAttribute('aria-expanded', 'false');
+        },
+        state() {
+          const el = document.querySelector('#wrap .menu, #wrap [role="listbox"]');
+          const ghost = document.querySelector('.beauty-ghost');
+          return {
+            menu: !!el,
+            surface: !!document.querySelector('#wrap [data-beauty-surface]'),
+            ghosts: document.querySelectorAll('.beauty-ghost').length,
+            animation: el ? getComputedStyle(el).animationName : null,
+            ghostAnimation: ghost ? getComputedStyle(ghost).animationName : null,
+            errors: window.__menu.errors.slice(),
+          };
+        },
+      };
+    </script>
+  </body>
+</html>
