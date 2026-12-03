@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.13.0-beta.1';
+    const VERSION = '0.1.0';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
