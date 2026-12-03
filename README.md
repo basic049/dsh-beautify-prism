@@ -70,8 +70,16 @@
 ## 安装与使用
 
 ### 在 DeepSeek Harness 中安装
+
+先克隆仓库到本地，再通过插件管理器以 `link:` 方式安装：
+
+```bash
+git clone https://github.com/basic049/dsh-beautify.git
+```
+
 ```powershell
-plugin_manager install_bundle target: link:D:\project\dsh-beautify
+# 将 <path-to-dsh-beautify> 替换为本地克隆后的绝对路径
+plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 ```
 
 卸载：

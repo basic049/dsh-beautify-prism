@@ -5,6 +5,14 @@
   "private": true,
   "type": "module",
   "description": "dsh-beautify — Antigravity + obsidian-prism inspired visual & interaction polish pack for DeepSeek Harness.",
+  "homepage": "https://github.com/basic049/dsh-beautify#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/basic049/dsh-beautify.git"
+  },
+  "bugs": {
+    "url": "https://github.com/basic049/dsh-beautify/issues"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
