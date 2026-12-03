@@ -21,7 +21,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Ensure latest npm for Trusted Publishing (OIDC)
         run: npm install -g npm@latest
@@ -42,7 +41,5 @@ jobs:
           generate_release_notes: true
           files: '*.tgz'
 
-      - name: Publish to npm
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm via Trusted Publishing (OIDC)
+        run: npm publish --provenance --access public --registry https://registry.npmjs.org

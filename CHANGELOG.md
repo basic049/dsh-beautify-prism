@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.12.2 (2026-12-03)
+
+### Fixed
+- **Release Workflow (npm OIDC)**: Removed empty `NODE_AUTH_TOKEN` / `registry-url` from `release.yml` so GitHub Actions Trusted Publishing publishes directly to npm without empty-token auth errors.
+- **Pure-GFM README**: Replaced raw HTML (`<picture>`, `<table>`, `<details>`) with pure GitHub-Flavored Markdown and absolute image URLs so the README renders cleanly inside DeepSeek Harness's Plugin Detail view, npm, and GitHub, with streamlined npm-first installation.
+
 ## v0.12.1 (2026-12-03)
 
 ### Fixed & Polished
