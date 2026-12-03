@@ -70,7 +70,7 @@ function build() {
   const body = parts.join('\n');
   const out =
     BANNER +
-    "window.__ModuleLoader__.load({\n  id: '@basic049/dsh-beautify',\n  factory(require) {\n" +
+    "window.__ModuleLoader__.load({\n  id: 'dsh-beautify-prism',\n  factory(require) {\n" +
     body +
     "    return { inject: ['slots'], apply };\n  },\n});\n";
 

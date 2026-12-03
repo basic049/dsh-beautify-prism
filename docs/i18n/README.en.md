@@ -79,7 +79,7 @@ Open **Plugins → Add Plugin** in DeepSeek Harness and enter any of the followi
 | --- | --- | --- |
 | **GitHub Direct** (Recommended) | `github:basic049/dsh-beautify` | Install directly without cloning |
 | **Pinned Tag** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | Pin to a specific release |
-| **npm Registry** (Once published) | `@basic049/dsh-beautify` | One-click install & version updates |
+| **npm Registry** (Once published) | `dsh-beautify-prism` | One-click install & version updates |
 
 <details>
 <summary>CLI / Local Development Install &amp; Uninstall</summary>
@@ -93,7 +93,7 @@ git clone https://github.com/basic049/dsh-beautify.git
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 
 # Uninstall
-plugin_manager remove_bundle target: @basic049/dsh-beautify
+plugin_manager remove_bundle target: dsh-beautify-prism
 ```
 
 </details>

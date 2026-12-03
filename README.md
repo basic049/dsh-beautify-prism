@@ -79,7 +79,7 @@
 | --- | --- | --- |
 | **GitHub 直装**（推荐） | `github:basic049/dsh-beautify` | 无需克隆，自动拉取最新版本 |
 | **指定版本 Tag** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | 锁定特定稳定版本 |
-| **npm 包名**（发布后） | `@basic049/dsh-beautify` | 通过 npm 源一键安装与升级 |
+| **npm 包名**（发布后） | `dsh-beautify-prism` | 通过 npm 源一键安装与升级 |
 
 <details>
 <summary>命令行 / 本地开发安装与卸载</summary>
@@ -93,7 +93,7 @@ git clone https://github.com/basic049/dsh-beautify.git
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 
 # 卸载
-plugin_manager remove_bundle target: @basic049/dsh-beautify
+plugin_manager remove_bundle target: dsh-beautify-prism
 ```
 
 </details>

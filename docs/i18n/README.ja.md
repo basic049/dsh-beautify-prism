@@ -79,7 +79,7 @@ DeepSeek Harness の左サイドバーから **プラグイン → プラグイ�
 | --- | --- | --- |
 | **GitHub 直接インストール**（推奨） | `github:basic049/dsh-beautify` | クローン不要で最新版を取得 |
 | **バージョン固定** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | 特定のリリースに固定 |
-| **npm パッケージ**（公開後） | `@basic049/dsh-beautify` | npm レジストリから導入・更新 |
+| **npm パッケージ**（公開後） | `dsh-beautify-prism` | npm レジストリから導入・更新 |
 
 <details>
 <summary>CLI・ローカル開発向けインストール／アンインストール</summary>
@@ -93,7 +93,7 @@ git clone https://github.com/basic049/dsh-beautify.git
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 
 # アンインストール
-plugin_manager remove_bundle target: @basic049/dsh-beautify
+plugin_manager remove_bundle target: dsh-beautify-prism
 ```
 
 </details>

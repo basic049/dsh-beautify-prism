@@ -4,7 +4,7 @@
  * GENERATED FILE. Edit files under src/client/ and run `node scripts/build.mjs`.
  */
 window.__ModuleLoader__.load({
-  id: '@basic049/dsh-beautify',
+  id: 'dsh-beautify-prism',
   factory(require) {
 /* core/config.js — config store, ghost sweep, shared helpers */
     /* =====================================================================================
