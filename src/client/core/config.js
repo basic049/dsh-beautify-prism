@@ -3,7 +3,7 @@
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.12.2';
+    const VERSION = '0.13.0-beta.1';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never

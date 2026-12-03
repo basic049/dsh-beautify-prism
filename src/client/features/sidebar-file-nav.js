@@ -207,6 +207,7 @@
             '  color: var(--dsw-alias-label-tertiary);',
             '}',
             /* ---- Horizontal File Strip + Scrub Progress Bar ---- */
+            '.beauty-fnav-strip-wrap[hidden] { display: none !important; }',
             '.beauty-fnav-strip-wrap {',
             '  position: relative;',
             '  display: flex;',
@@ -384,6 +385,30 @@
             '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 72%, var(--dsw-alias-label-primary));',
             '  will-change: transform;',
             '}',
+            '.beauty-fnav-ctx {',
+            '  position: fixed; z-index: 2147482200; min-width: 148px; padding: 4px;',
+            '  border-radius: 9px; border: 1px solid var(--b-agy-line-strong, rgba(15, 23, 42, 0.14));',
+            '  background: var(--dsw-alias-bg-layer-2, #ffffff);',
+            '  box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.24), 0 1px 3px rgba(15, 23, 42, 0.08);',
+            '  color: var(--dsw-alias-label-primary, #0f172a);',
+            '  display: flex; flex-direction: column; gap: 1px;',
+            '  animation: beauty-fnav-drop-in var(--b-dur-pop, 180ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
+            '}',
+            'body[data-ds-dark-theme] .beauty-fnav-ctx {',
+            '  background: var(--dsw-alias-bg-layer-2, #17181e);',
+            '  border-color: rgba(255, 255, 255, 0.14);',
+            '  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);',
+            '  color: var(--dsw-alias-label-primary, #f2f4f8);',
+            '}',
+            '.beauty-fnav-ctx-btn {',
+            '  width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent;',
+            '  color: inherit; font: 400 12px/1.3 var(--dsw-font-family, system-ui, sans-serif);',
+            '  text-align: left; cursor: pointer;',
+            '  transition: background-color 110ms ease;',
+            '}',
+            '@media (hover: hover) and (pointer: fine) {',
+            '  .beauty-fnav-ctx-btn:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }',
+            '}',
             '@media (prefers-reduced-motion: reduce) {',
             '  .beauty-fnav-drop { animation: none !important; }',
             '  .beauty-fnav-crumb, .beauty-fnav-chip, html[data-beautify-file-nav="1"] [data-textpreview-content] { transition-duration: 1ms !important; transform: none !important; }',
@@ -403,6 +428,40 @@
         const hosts = new Map();
         const iconCache = new Map();
         let activeDrop = null;
+        let activeCtx = null;
+
+        const closeCtx = () => {
+          if (activeCtx && activeCtx.parentNode) activeCtx.remove();
+          activeCtx = null;
+        };
+
+        const openChipContextMenu = (x, y, preview, sessionId, f) => {
+          closeCtx();
+          const menu = doc.createElement('div');
+          menu.className = 'beauty-fnav-ctx';
+          menu.setAttribute('data-beautify-owned', '');
+          menu.style.left = Math.round(clamp(x, 8, Math.max(8, window.innerWidth - 168))) + 'px';
+          menu.style.top = Math.round(clamp(y, 8, Math.max(8, window.innerHeight - 90))) + 'px';
+
+          const mkBtn = (label, onClick) => {
+            const b = doc.createElement('button');
+            b.type = 'button';
+            b.className = 'beauty-fnav-ctx-btn';
+            b.textContent = label;
+            b.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              closeCtx();
+              onClick();
+            });
+            return b;
+          };
+          menu.appendChild(mkBtn('在新标签页打开', () => openWithFade(preview, sessionId, f.fullPath, { newTab: true })));
+          menu.appendChild(mkBtn('复制相对路径', () => {
+            try { navigator.clipboard.writeText(f.relPath); } catch (_) {}
+          }));
+          doc.body.appendChild(menu);
+          activeCtx = menu;
+        };
 
         const iconNode = (fileName, isDir) => {
           if (isDir) {
@@ -443,17 +502,17 @@
           activeDrop = null;
         };
 
-        const openWithFade = (preview, sessionId, filePath) => {
+        const openWithFade = (preview, sessionId, filePath, opts) => {
           const filesApi = window.__dshBeautifyFiles;
           if (!filesApi || !sessionId) return;
           const content = preview && preview.querySelector('[data-textpreview-content]');
-          if (content) {
+          if (content && !(opts && opts.newTab)) {
             content.setAttribute('data-beauty-switching', '1');
             setTimeout(() => {
               if (content.isConnected) content.removeAttribute('data-beauty-switching');
             }, 180);
           }
-          filesApi.openFile(sessionId, filePath);
+          filesApi.openFile(sessionId, filePath, opts);
         };
 
         const openDirDropdown = async (anchorEl, dirPath, state, onScopeChange) => {
@@ -664,18 +723,29 @@
             }
           }
 
+          /* FLIP First: record previous chip positions before reorder so active-first glides smoothly */
+          const prevLefts = new Map();
+          const reduced = prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off';
+          if (!reduced) {
+            for (const oldChip of strip.querySelectorAll('.beauty-fnav-chip[data-path]')) {
+              prevLefts.set(oldChip.getAttribute('data-path'), oldChip.getBoundingClientRect().left);
+            }
+          }
+
           const frag = doc.createDocumentFragment();
           let activeChip = null;
           for (const f of sorted) {
             const chip = doc.createElement('button');
             chip.type = 'button';
             chip.className = 'beauty-fnav-chip';
-            const isActive = normSlash(f.fullPath) === normSlash(fullPath);
+            const normP = normSlash(f.fullPath);
+            chip.setAttribute('data-path', normP);
+            const isActive = normP === normSlash(fullPath);
             if (isActive) {
               chip.setAttribute('data-active', '1');
               activeChip = chip;
             }
-            chip.title = f.relPath;
+            chip.title = f.relPath + '（左键当前页热切换 · 右键新标签打开）';
             chip.appendChild(iconNode(f.name, false));
             const slash = f.relPath.lastIndexOf('/');
             if (slash > 0) {
@@ -688,7 +758,12 @@
             nameSpan.className = 'beauty-fnav-name';
             nameSpan.textContent = f.name;
             chip.appendChild(nameSpan);
-            chip.addEventListener('click', () => openWithFade(preview, sessionId, f.fullPath));
+            chip.addEventListener('click', () => openWithFade(preview, sessionId, f.fullPath, { newTab: false }));
+            chip.addEventListener('contextmenu', (ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              openChipContextMenu(ev.clientX, ev.clientY, preview, sessionId, f);
+            });
             frag.appendChild(chip);
           }
           strip.textContent = '';
@@ -697,9 +772,27 @@
           requestAnimationFrame(() => {
             if (!strip.isConnected) return;
             if (activeChip && order === 'natural' && typeof activeChip.scrollIntoView === 'function') {
-              activeChip.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+              activeChip.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', inline: 'nearest', block: 'nearest' });
             } else if (order === 'active-first') {
               strip.scrollLeft = 0;
+            }
+            if (!reduced && prevLefts.size > 0) {
+              const slideDur = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--b-dur-slide')) || 145;
+              const flipDur = Math.max(160, Math.round(slideDur * 1.55));
+              for (const chip of strip.querySelectorAll('.beauty-fnav-chip[data-path]')) {
+                const oldL = prevLefts.get(chip.getAttribute('data-path'));
+                if (oldL === undefined) continue;
+                const dx = Math.round(oldL - chip.getBoundingClientRect().left);
+                if (Math.abs(dx) > 1 && Math.abs(dx) < 900 && typeof chip.animate === 'function') {
+                  chip.animate(
+                    [
+                      { transform: 'translate3d(' + dx + 'px, 0, 0)' },
+                      { transform: 'translate3d(0, 0, 0)' },
+                    ],
+                    { duration: flipDur, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+                  );
+                }
+              }
             }
             syncScrub(strip, scrub, thumb);
           });
@@ -980,6 +1073,7 @@
           'pointerdown',
           (e) => {
             if (activeDrop && e.target && !activeDrop.contains(e.target)) closeDrop();
+            if (activeCtx && e.target && !activeCtx.contains(e.target)) closeCtx();
           },
           true,
         );
@@ -987,7 +1081,10 @@
           doc,
           'keydown',
           (e) => {
-            if (e.key === 'Escape' && activeDrop) closeDrop();
+            if (e.key === 'Escape') {
+              if (activeDrop) closeDrop();
+              if (activeCtx) closeCtx();
+            }
           },
           true,
         );
@@ -996,6 +1093,7 @@
           mo.disconnect();
           if (rafId) cancelAnimationFrame(rafId);
           closeDrop();
+          closeCtx();
           iconCache.clear();
           for (const st of hosts.values()) {
             if (st.ro) st.ro.disconnect();

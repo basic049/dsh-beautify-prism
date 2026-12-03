@@ -285,11 +285,82 @@ html[data-beautify-agy] .beauty-stat-sub {
   font-size: 12px !important;
   color: var(--dsw-alias-label-tertiary) !important;
 }
+html[data-beautify-agy] .beauty-stat-item[data-kind='context'] .beauty-stat-pop {
+  width: 296px !important;
+}
+html[data-beautify-agy] .beauty-ctx-top {
+  display: flex !important;
+  align-items: baseline !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+}
+html[data-beautify-agy] .beauty-ctx-used {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: var(--dsw-alias-label-primary) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html[data-beautify-agy] .beauty-ctx-cap {
+  font-size: 12px !important;
+  color: var(--dsw-alias-label-tertiary) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+html[data-beautify-agy] .beauty-seg-bar {
+  display: flex !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  height: 6px !important;
+  margin: 0 0 12px !important;
+  border-radius: 9999px !important;
+  corner-shape: round !important;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent) !important;
+  overflow: hidden !important;
+  gap: 1px !important;
+}
+html[data-beautify-agy] .beauty-seg-bar > span {
+  display: block !important;
+  height: 100% !important;
+  min-width: 2px !important;
+}
+html[data-beautify-agy] .beauty-stat-row-3 {
+  display: grid !important;
+  grid-template-columns: 8px 1fr auto 44px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-height: 22px !important;
+}
+html[data-beautify-agy] .beauty-sq {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 2px !important;
+  corner-shape: round !important;
+  display: inline-block !important;
+}
+html[data-beautify-agy] .beauty-v-dim {
+  font-size: 12px !important;
+  color: var(--dsw-alias-label-tertiary) !important;
+  font-variant-numeric: tabular-nums !important;
+  text-align: right !important;
+}
+html[data-beautify-agy] .beauty-v-pct {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--dsw-alias-label-primary) !important;
+  font-variant-numeric: tabular-nums !important;
+  text-align: right !important;
+}
+html[data-beautify-agy] .beauty-ctx-cache {
+  margin-top: 10px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid var(--b-agy-line) !important;
+}
 html[data-beautify-agy] .beauty-stat-bar {
   display: block !important;
   height: 5px !important;
   margin: 0 0 12px !important;
-  border-radius: 999px !important;
+  border-radius: 9999px !important;
+  corner-shape: round !important;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent) !important;
   overflow: hidden !important;
 }

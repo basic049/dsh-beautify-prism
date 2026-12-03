@@ -287,8 +287,75 @@
             );
             const turns = pickNum(obj.turnCount, obj.turns, usage && usage.turns);
             const steps = pickNum(obj.stepCount, obj.steps, usage && usage.steps);
-            if (pct === null && used === null && totalTokens === null && tps === null && turns === null) return null;
-            return { used, limit, pct, totalTokens, cacheHit, tps, turns, steps };
+            const cacheRead = pickNum(
+              usage && usage.cacheReadTokens,
+              usage && usage.cachedTokens,
+              usage && usage.cacheRead,
+              obj.cacheReadTokens,
+            );
+            const uncachedInput = pickNum(
+              usage && usage.uncachedInputTokens,
+              usage && usage.newInputTokens,
+              usage && usage.inputTokens,
+              obj.uncachedInputTokens,
+            );
+            const CAT_META = [
+              { keys: ['messages', 'conversation', 'history', 'userMessages', 'answers', 'assistant'], label: '消息', color: '#3b82f6' },
+              { keys: ['systemPrompt', 'system', 'systemInstruction'], label: '系统提示', color: '#f97316' },
+              { keys: ['systemTools', 'tools', 'toolDefinitions', 'toolCalls'], label: '系统工具', color: '#10b981' },
+              { keys: ['rules', 'instructions', 'injectedContext', 'context'], label: '规则', color: '#94a3b8' },
+              { keys: ['subagents', 'subagent', 'agents'], label: '子智能体', color: '#6366f1' },
+              { keys: ['skills', 'skillInjections', 'skill'], label: '技能', color: '#a8a29e' },
+              { keys: ['plugins', 'plugin'], label: '插件', color: '#8b5cf6' },
+              { keys: ['mcpTools', 'mcp', 'mcpServers'], label: 'MCP 工具', color: '#64748b' },
+              { keys: ['reasoning', 'thinking'], label: '推理', color: '#0ea5e9' },
+              { keys: ['other', 'overhead', 'misc'], label: '其他开销', color: '#71717a' },
+            ];
+            const breakdownItems = [];
+            if (breakdown && typeof breakdown === 'object') {
+              const list = Array.isArray(breakdown.categories)
+                ? breakdown.categories
+                : Array.isArray(breakdown.items)
+                  ? breakdown.items
+                  : Array.isArray(breakdown.buckets)
+                    ? breakdown.buckets
+                    : null;
+              if (list) {
+                for (const it of list) {
+                  if (!it || typeof it !== 'object') continue;
+                  const tk = pickNum(it.tokens, it.usedTokens, it.value, it.count);
+                  if (tk === null || tk <= 0) continue;
+                  const idKey = String(it.id || it.key || it.category || it.name || '').toLowerCase();
+                  const hit = CAT_META.find((m) => m.keys.some((k) => idKey.includes(k.toLowerCase())));
+                  breakdownItems.push({
+                    label: it.label || (hit ? hit.label : it.name || it.id || '其他'),
+                    tokens: tk,
+                    color: it.color || (hit ? hit.color : '#71717a'),
+                  });
+                }
+              } else {
+                for (const m of CAT_META) {
+                  let tk = null;
+                  for (const k of m.keys) {
+                    const v = breakdown[k];
+                    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+                      tk = v;
+                      break;
+                    }
+                    if (v && typeof v === 'object') {
+                      const sub = pickNum(v.tokens, v.usedTokens, v.total, v.value);
+                      if (sub !== null && sub > 0) {
+                        tk = sub;
+                        break;
+                      }
+                    }
+                  }
+                  if (tk !== null) breakdownItems.push({ label: m.label, tokens: tk, color: m.color });
+                }
+              }
+            }
+            if (pct === null && used === null && totalTokens === null && tps === null && turns === null && breakdownItems.length === 0) return null;
+            return { used, limit, pct, totalTokens, cacheHit, cacheRead, uncachedInput, tps, turns, steps, breakdown: breakdownItems };
           };
           window.__dshBeautifyContext = {
             snapshot() {
@@ -453,7 +520,49 @@
             return { files, truncated };
           };
 
-          const openFile = (sessionId, filePath) => {
+          const openFile = (sessionId, filePath, opts) => {
+            if (!sessionId || !filePath || !sidebarRight) return;
+            const norm = normSlash(filePath).replace(/^(?:\.\/)+/, '');
+            const address = 'dsh-resource://file/session/' + encodeSeg(sessionId) + '/' + encodePath(norm);
+            const newTab = !!(opts && opts.newTab);
+            let prevTabId = null;
+            if (!newTab) {
+              try {
+                const snap = typeof sidebarRight.getSnapshot === 'function'
+                  ? sidebarRight.getSnapshot()
+                  : sidebarRight.store && typeof sidebarRight.store.getSnapshot === 'function'
+                    ? sidebarRight.store.getSnapshot()
+                    : null;
+                if (snap) prevTabId = snap.activeTabId || snap.activeId || (snap.activeTab && snap.activeTab.id) || null;
+              } catch (_) {}
+            }
+            const openOpts = newTab
+              ? { replaceTab: false, replace: false, newTab: true }
+              : { replaceTab: true, replace: true, reuseActiveTab: true, newTab: false };
+            if (!newTab && typeof sidebarRight.replaceActiveResource === 'function') {
+              sidebarRight.replaceActiveResource(address);
+              return;
+            }
+            if (typeof sidebarRight.openResource === 'function') sidebarRight.openResource(address, openOpts);
+            else if (typeof sidebarRight.openResourceIn === 'function') sidebarRight.openResourceIn(sessionId, address, openOpts);
+            if (!newTab && prevTabId) {
+              setTimeout(() => {
+                try {
+                  const snap = typeof sidebarRight.getSnapshot === 'function'
+                    ? sidebarRight.getSnapshot()
+                    : sidebarRight.store && typeof sidebarRight.store.getSnapshot === 'function'
+                      ? sidebarRight.store.getSnapshot()
+                      : null;
+                  const nextId = snap && (snap.activeTabId || snap.activeId || (snap.activeTab && snap.activeTab.id));
+                  if (nextId && nextId !== prevTabId) {
+                    if (typeof sidebarRight.closeTab === 'function') sidebarRight.closeTab(prevTabId);
+                    else if (typeof sidebarRight.removeTab === 'function') sidebarRight.removeTab(prevTabId);
+                  }
+                } catch (_) {}
+              }, 60);
+            }
+          };
+          const _unusedOpenFileEnd = () => {
             if (!sessionId || !filePath || !sidebarRight) return;
             const norm = normSlash(filePath).replace(/^(?:\.\/)+/, '');
             const address = 'dsh-resource://file/session/' + encodeSeg(sessionId) + '/' + encodePath(norm);

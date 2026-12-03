@@ -763,11 +763,79 @@
                   '</div>';
             const ctxPct = pctOf(pctText);
             const ctxTone = ctxPct >= 85 ? '#ef4444' : ctxPct >= 70 ? '#f59e0b' : 'var(--b-accent, #4f8dff)';
-            const ctxRows = [
-              statRow('\u7d2f\u8ba1 Token', tokText, '#4f8dff'),
-              statRow('\u7f13\u5b58\u547d\u4e2d', hitText, '#8a7cd8'),
-              statRow('\u5bf9\u8bdd\u8f6e\u6b21', turnText, '#f59e0b'),
-            ].filter(Boolean).join('');
+            const usedTok = ctxSnap && typeof ctxSnap.used === 'number' ? ctxSnap.used : null;
+            const limitTok = ctxSnap && typeof ctxSnap.limit === 'number' && ctxSnap.limit > 0 ? ctxSnap.limit : null;
+            const capRight =
+              usedTok !== null && limitTok !== null
+                ? fmtTok(usedTok) + ' / ' + fmtTok(limitTok)
+                : tokText || '';
+            const breakdown = (ctxSnap && Array.isArray(ctxSnap.breakdown) && ctxSnap.breakdown.length)
+              ? ctxSnap.breakdown
+              : [];
+            const segBarHtml = (() => {
+              if (breakdown.length && limitTok) {
+                const segs = breakdown
+                  .map((b) => {
+                    const w = Math.max(0.6, (b.tokens / limitTok) * 100);
+                    return '<span style="width:' + w.toFixed(2) + '%;background:' + b.color + '"></span>';
+                  })
+                  .join('');
+                return '<div class="beauty-stat-sec beauty-seg-bar">' + segs + '</div>';
+              }
+              return track(ctxPct, ctxTone);
+            })();
+            const row3 = (color, label, tokStr, pctStr) =>
+              '<div class="beauty-stat-row-3">' +
+              '<i class="beauty-sq" style="background:' + color + '"></i>' +
+              '<span class="beauty-k">' + label + '</span>' +
+              '<span class="beauty-v-dim">' + (tokStr || '') + '</span>' +
+              '<b class="beauty-v-pct">' + (pctStr || '') + '</b>' +
+              '</div>';
+            const ctxListHtml = (() => {
+              const items = [];
+              if (breakdown.length) {
+                const denom = limitTok || breakdown.reduce((a, b) => a + b.tokens, 0) || 1;
+                for (const b of breakdown) {
+                  const p = (b.tokens / denom) * 100;
+                  items.push(row3(b.color, b.label, fmtTok(b.tokens), p.toFixed(1) + '%'));
+                }
+                if (limitTok && usedTok !== null) {
+                  const rem = Math.max(0, limitTok - usedTok);
+                  const remP = Math.max(0, 100 - (usedTok / limitTok) * 100);
+                  items.push(row3('#52525b', '\u5269\u4f59\u7a7a\u95f4', fmtTok(rem), remP.toFixed(1) + '%'));
+                }
+              } else {
+                if (tokText) items.push(statRow('\u7d2f\u8ba1 Token', tokText, '#4f8dff'));
+                if (limitTok && usedTok !== null) {
+                  const rem = Math.max(0, limitTok - usedTok);
+                  items.push(statRow('\u5269\u4f59\u7a7a\u95f4', fmtTok(rem) + ' (' + Math.max(0, 100 - ctxPct).toFixed(1) + '%)', '#52525b'));
+                }
+                if (turnText) items.push(statRow('\u5bf9\u8bdd\u8f6e\u6b21', turnText, '#f59e0b'));
+              }
+              return items.filter(Boolean).join('');
+            })();
+            const cacheSectionHtml = (() => {
+              const hitVal = hitText ? pctOf(hitText) : null;
+              const cr = ctxSnap && typeof ctxSnap.cacheRead === 'number' ? ctxSnap.cacheRead : null;
+              const ui = ctxSnap && typeof ctxSnap.uncachedInput === 'number' ? ctxSnap.uncachedInput : null;
+              if (hitVal === null && cr === null && ui === null) return '';
+              let reusePct = hitVal;
+              if (reusePct === null && cr !== null && ui !== null && cr + ui > 0) {
+                reusePct = (cr / (cr + ui)) * 100;
+              }
+              if (reusePct === null) reusePct = 0;
+              const newPct = Math.max(0, 100 - reusePct);
+              return (
+                '<div class="beauty-stat-sec beauty-ctx-cache">' +
+                '<div class="beauty-seg-bar" style="margin-bottom:8px!important">' +
+                (reusePct > 0 ? '<span style="width:' + reusePct.toFixed(1) + '%;background:#3b82f6"></span>' : '') +
+                (newPct > 0 ? '<span style="width:' + newPct.toFixed(1) + '%;background:#f59e0b"></span>' : '') +
+                '</div>' +
+                row3('#3b82f6', '\u7f13\u5b58\u590d\u7528\u4e0a\u4e0b\u6587', cr !== null ? fmtTok(cr) : '', reusePct.toFixed(1) + '%') +
+                row3('#f59e0b', '\u672c\u6b65\u65b0\u589e\u8f93\u5165', ui !== null ? fmtTok(ui) : '', newPct.toFixed(1) + '%') +
+                '</div>'
+              );
+            })();
 
             const spdRows = [
               statRow('\u8f6e\u6b21 / \u6b65\u6570', turnText, '#8a8f98'),
@@ -809,12 +877,16 @@
 
             const html = {
               context:
-                hdr(STAT_SPECS[0], '<span class="beauty-stat-pill">' + (pctText ? '\u6d3b\u8dc3' : '\u7a7a\u95f2') + '</span>') +
-                kpi(pctText, '\u5df2\u7528\u4e0a\u4e0b\u6587') +
-                track(ctxPct, ctxTone) +
+                hdr({ ...STAT_SPECS[0], label: '\u4e0a\u4e0b\u6587\u7a97\u53e3' }, '<span class="beauty-stat-pill">' + (pctText ? '\u6d3b\u8dc3' : '\u7a7a\u95f2') + '</span>') +
+                '<div class="beauty-stat-sec beauty-ctx-top">' +
+                '<span class="beauty-ctx-used">' + (pctText ? '\u5df2\u4f7f\u7528 ' + pctText : '\u5df2\u4f7f\u7528 \u2014') + '</span>' +
+                '<span class="beauty-ctx-cap">' + capRight + '</span>' +
+                '</div>' +
+                segBarHtml +
                 '<div class="beauty-stat-sec beauty-stat-list">' +
-                (ctxRows || '<div class="beauty-stat-empty">\u53d1\u9001\u6d88\u606f\u540e\u5c06\u5728\u6b64\u663e\u793a\u5b9e\u65f6\u6570\u636e</div>') +
-                '</div>',
+                (ctxListHtml || '<div class="beauty-stat-empty">\u53d1\u9001\u6d88\u606f\u540e\u5c06\u5728\u6b64\u663e\u793a\u4e0a\u4e0b\u6587\u7ec4\u6210\u4e0e\u5360\u7528</div>') +
+                '</div>' +
+                cacheSectionHtml,
               speed:
                 hdr(STAT_SPECS[1], '<span class="beauty-stat-pill">' + (tpsText ? '\u5b9e\u65f6' : '\u7a7a\u95f2') + '</span>') +
                 kpi(tpsText, '\u5e73\u5747\u751f\u6210\u901f\u5ea6') +

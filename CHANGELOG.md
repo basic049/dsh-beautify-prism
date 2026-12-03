@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.13.0-beta.1 (2026-12-03)
+
+> Pre-release versioning adopted (`0.x.y-beta.N` until `1.0.0` GA).
+
+### Added & Improved
+- **Detailed Context Window Breakdown**: Upgraded context popover with stacked multi-segment bar, adaptive category rows (`消息`, `系统提示`, `系统工具`, `规则`, `子智能体`, `技能`, `插件`, `MCP 工具`, `剩余空间`), and bottom cache-reuse vs new-input ratio bar.
+- **Sidebar Session Glide Animation**: Added `ui-pro` Pattern g shared active pill & left Cobalt indicator that smoothly translates vertically between conversations on GPU `transform`.
+- **Sidebar File Strip Fixes & FLIP**: Fixed empty ghost bar appearing when `fileNavStrip` is disabled (`[hidden] { display: none !important }`); left-click now hot-reloads in-place without spawning duplicate tabs while right-click opens a context menu (`在新标签页打开` / `复制相对路径`); added FLIP horizontal glide animation when `active-first` promotes the selected file to index 0.
+
 ## v0.12.2 (2026-12-03)
 
 ### Fixed
