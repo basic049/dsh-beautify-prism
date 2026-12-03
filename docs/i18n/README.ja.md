@@ -13,7 +13,7 @@
 <br>
 
 [![Version](https://img.shields.io/badge/version-0.12.0-4f8dff?style=flat-square&labelColor=18181b)](../../CHANGELOG.md)
-[![CI](https://github.com/basic049/dsh-beautify/actions/workflows/ci.yml/badge.svg)](https://github.com/basic049/dsh-beautify/actions/workflows/ci.yml)
+[![CI](https://github.com/basic049/dsh-beautify-prism/actions/workflows/ci.yml/badge.svg)](https://github.com/basic049/dsh-beautify-prism/actions/workflows/ci.yml)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-4ade80?style=flat-square&labelColor=18181b)](../../package.json)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181b)](../../LICENSE)
 
@@ -77,8 +77,8 @@ DeepSeek Harness の左サイドバーから **プラグイン → プラグイ�
 
 | 方式 | 入力内容 | 用途 |
 | --- | --- | --- |
-| **GitHub 直接インストール**（推奨） | `github:basic049/dsh-beautify` | クローン不要で最新版を取得 |
-| **バージョン固定** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | 特定のリリースに固定 |
+| **GitHub 直接インストール**（推奨） | `github:basic049/dsh-beautify-prism` | クローン不要で最新版を取得 |
+| **バージョン固定** | `https://github.com/basic049/dsh-beautify-prism.git#v0.12.0` | 特定のリリースに固定 |
 | **npm パッケージ**（公開後） | `dsh-beautify-prism` | npm レジストリから導入・更新 |
 
 <details>
@@ -86,10 +86,10 @@ DeepSeek Harness の左サイドバーから **プラグイン → プラグイ�
 
 ```powershell
 # GitHub からインストール（desktop 以外の profile）
-dsh plugin --profile web add github:basic049/dsh-beautify
+dsh plugin --profile web add github:basic049/dsh-beautify-prism
 
 # ローカル開発用リンク
-git clone https://github.com/basic049/dsh-beautify.git
+git clone https://github.com/basic049/dsh-beautify-prism.git
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 
 # アンインストール

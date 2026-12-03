@@ -5,13 +5,13 @@
   "type": "module",
   "main": "./index.js",
   "description": "Obsidian & Porcelain surface system, smooth caret, interruptible motion, and IDE-grade file navigation for DeepSeek Harness.",
-  "homepage": "https://github.com/basic049/dsh-beautify#readme",
+  "homepage": "https://github.com/basic049/dsh-beautify-prism#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/basic049/dsh-beautify.git"
+    "url": "git+https://github.com/basic049/dsh-beautify-prism.git"
   },
   "bugs": {
-    "url": "https://github.com/basic049/dsh-beautify/issues"
+    "url": "https://github.com/basic049/dsh-beautify-prism/issues"
   },
   "publishConfig": {
     "access": "public"

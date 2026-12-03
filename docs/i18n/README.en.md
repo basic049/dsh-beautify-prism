@@ -13,7 +13,7 @@
 <br>
 
 [![Version](https://img.shields.io/badge/version-0.12.0-4f8dff?style=flat-square&labelColor=18181b)](../../CHANGELOG.md)
-[![CI](https://github.com/basic049/dsh-beautify/actions/workflows/ci.yml/badge.svg)](https://github.com/basic049/dsh-beautify/actions/workflows/ci.yml)
+[![CI](https://github.com/basic049/dsh-beautify-prism/actions/workflows/ci.yml/badge.svg)](https://github.com/basic049/dsh-beautify-prism/actions/workflows/ci.yml)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-4ade80?style=flat-square&labelColor=18181b)](../../package.json)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181b)](../../LICENSE)
 
@@ -77,8 +77,8 @@ Open **Plugins → Add Plugin** in DeepSeek Harness and enter any of the followi
 
 | Channel | Target | Best For |
 | --- | --- | --- |
-| **GitHub Direct** (Recommended) | `github:basic049/dsh-beautify` | Install directly without cloning |
-| **Pinned Tag** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | Pin to a specific release |
+| **GitHub Direct** (Recommended) | `github:basic049/dsh-beautify-prism` | Install directly without cloning |
+| **Pinned Tag** | `https://github.com/basic049/dsh-beautify-prism.git#v0.12.0` | Pin to a specific release |
 | **npm Registry** (Once published) | `dsh-beautify-prism` | One-click install & version updates |
 
 <details>
@@ -86,10 +86,10 @@ Open **Plugins → Add Plugin** in DeepSeek Harness and enter any of the followi
 
 ```powershell
 # Install from GitHub (non-desktop profiles)
-dsh plugin --profile web add github:basic049/dsh-beautify
+dsh plugin --profile web add github:basic049/dsh-beautify-prism
 
 # Or link a local clone for development
-git clone https://github.com/basic049/dsh-beautify.git
+git clone https://github.com/basic049/dsh-beautify-prism.git
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 
 # Uninstall

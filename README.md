@@ -13,7 +13,7 @@
 <br>
 
 [![Version](https://img.shields.io/badge/version-0.12.0-4f8dff?style=flat-square&labelColor=18181b)](./CHANGELOG.md)
-[![CI](https://github.com/basic049/dsh-beautify/actions/workflows/ci.yml/badge.svg)](https://github.com/basic049/dsh-beautify/actions/workflows/ci.yml)
+[![CI](https://github.com/basic049/dsh-beautify-prism/actions/workflows/ci.yml/badge.svg)](https://github.com/basic049/dsh-beautify-prism/actions/workflows/ci.yml)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-4ade80?style=flat-square&labelColor=18181b)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-a1a1aa?style=flat-square&labelColor=18181b)](./LICENSE)
 
@@ -77,8 +77,8 @@
 
 | 方式 | 填入内容 | 适用场景 |
 | --- | --- | --- |
-| **GitHub 直装**（推荐） | `github:basic049/dsh-beautify` | 无需克隆，自动拉取最新版本 |
-| **指定版本 Tag** | `https://github.com/basic049/dsh-beautify.git#v0.12.0` | 锁定特定稳定版本 |
+| **GitHub 直装**（推荐） | `github:basic049/dsh-beautify-prism` | 无需克隆，自动拉取最新版本 |
+| **指定版本 Tag** | `https://github.com/basic049/dsh-beautify-prism.git#v0.12.0` | 锁定特定稳定版本 |
 | **npm 包名**（发布后） | `dsh-beautify-prism` | 通过 npm 源一键安装与升级 |
 
 <details>
@@ -86,10 +86,10 @@
 
 ```powershell
 # 从 GitHub 安装（非 desktop profile）
-dsh plugin --profile web add github:basic049/dsh-beautify
+dsh plugin --profile web add github:basic049/dsh-beautify-prism
 
 # 或通过本地源码目录软链安装（适合开发调试）
-git clone https://github.com/basic049/dsh-beautify.git
+git clone https://github.com/basic049/dsh-beautify-prism.git
 plugin_manager install_bundle target: link:<path-to-dsh-beautify>
 
 # 卸载
