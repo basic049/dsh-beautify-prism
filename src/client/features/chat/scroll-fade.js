@@ -53,11 +53,22 @@
           pair.bottom.setAttribute('data-on', bottom ? '1' : '0');
         };
 
+        let deferredScrollFade = false;
         const ro = typeof ResizeObserver === 'function'
           ? new ResizeObserver((entries) => {
+              if (window.__dshBeautifySwitching) {
+                deferredScrollFade = true;
+                return;
+              }
               for (const entry of entries) update(entry.target);
             })
           : null;
+        env.on(window, 'dsh-beautify-switch-end', () => {
+          if (deferredScrollFade && activeScroller && activeScroller.isConnected) {
+            deferredScrollFade = false;
+            update(activeScroller);
+          }
+        });
 
         const scan = () => {
           if (activeScroller && activeScroller.isConnected && bound.has(activeScroller)) return;

@@ -177,6 +177,10 @@
 
           closeDrop();
           const drop = doc.createElement('div');
+          /* Bumped on every renderDir() call so a stale batched-rendering loop (left over
+             from a directory the user already navigated away from) recognises it has been
+             superseded and stops appending rows into the new listing. */
+          let batchGen = 0;
           drop.className = 'beauty-fnav-drop';
           drop.setAttribute('data-beautify-owned', '');
           doc.body.appendChild(drop);
@@ -232,7 +236,15 @@
               return;
             }
 
-            allItems.forEach((it) => {
+            /* A large non-workspace folder (a full Desktop, say) can have hundreds of
+               entries; building every row synchronously in one forEach blocks the main
+               thread for the whole listing, which is exactly the lag reported when opening
+               this popup outside the project folder. Render in small batches across
+               animation frames instead, and bail out if a newer renderDir() call (a
+               different directory, or the dropdown closing) has superseded this one. */
+            const myGen = ++batchGen;
+            const BATCH_SIZE = 120;
+            const buildRow = (it) => {
               const row = doc.createElement('button');
               row.type = 'button';
               row.className = 'beauty-fnav-drop-item';
@@ -257,11 +269,65 @@
                   renderDir(it.path);
                 }
               });
-              list.appendChild(row);
-            });
+              return row;
+            };
+            const appendBatch = (startIdx) => {
+              if (!drop.isConnected || myGen !== batchGen) return;
+              const end = Math.min(allItems.length, startIdx + BATCH_SIZE);
+              const frag = doc.createDocumentFragment();
+              for (let i = startIdx; i < end; i += 1) frag.appendChild(buildRow(allItems[i]));
+              list.appendChild(frag);
+              if (end < allItems.length) requestAnimationFrame(() => appendBatch(end));
+            };
+            appendBatch(0);
           };
 
           renderDir(dirPath);
+        };
+
+        /* Clicking the collapsed "…" crumb opens a small popover listing the ancestor
+           segments that got folded out of the breadcrumb bar, each still clickable through
+           the normal directory browser. */
+        const openHiddenCrumbsDropdown = (anchorEl, hidden, state) => {
+          closeDrop();
+          const drop = doc.createElement('div');
+          drop.className = 'beauty-fnav-drop';
+          drop.setAttribute('data-beautify-owned', '');
+          doc.body.appendChild(drop);
+          activeDrop = drop;
+
+          const ar = anchorEl.getBoundingClientRect();
+          drop.style.top = Math.round(ar.bottom + 6) + 'px';
+          drop.style.left = Math.round(clamp(ar.left, 12, Math.max(12, window.innerWidth - 292))) + 'px';
+
+          const head = doc.createElement('div');
+          head.className = 'beauty-fnav-drop-head';
+          const title = doc.createElement('span');
+          title.className = 'beauty-fnav-drop-title';
+          title.textContent = '路径';
+          head.appendChild(title);
+          drop.appendChild(head);
+
+          const list = doc.createElement('div');
+          list.className = 'beauty-fnav-drop-list';
+          drop.appendChild(list);
+
+          hidden.forEach((c) => {
+            const row = doc.createElement('button');
+            row.type = 'button';
+            row.className = 'beauty-fnav-drop-item';
+            row.appendChild(iconNode(c.label, true));
+            const name = doc.createElement('span');
+            name.className = 'beauty-fnav-drop-name';
+            name.textContent = c.label;
+            row.appendChild(name);
+            row.addEventListener('click', (e) => {
+              e.stopPropagation();
+              closeDrop();
+              openDirDropdown(anchorEl, c.dir, state);
+            });
+            list.appendChild(row);
+          });
         };
 
         const resolvePaths = (rawPath, cwd) => {
@@ -309,31 +375,15 @@
           const parentDir = fullPath.includes('/') ? fullPath.slice(0, fullPath.lastIndexOf('/')) : cwd;
 
           hostState.crumbs.textContent = '';
+
+          const crumbDescs = [];
           if (inWorkspace || cwd) {
             const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
-            const rootBtn = doc.createElement('button');
-            rootBtn.type = 'button';
-            rootBtn.className = 'beauty-fnav-crumb';
-            rootBtn.appendChild(iconNode(rootLabel, true));
-            const rootTxt = doc.createElement('span');
-            rootTxt.textContent = rootLabel;
-            rootBtn.appendChild(rootTxt);
-            rootBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              openDirDropdown(rootBtn, cwd || parentDir, hostState);
-            });
-            hostState.crumbs.appendChild(rootBtn);
+            crumbDescs.push({ label: rootLabel, dir: cwd || parentDir, isRoot: true, isDir: true });
           }
 
           let acc = inWorkspace ? cwd : (fullPath.startsWith('/') ? '' : '');
           parts.forEach((seg, idx) => {
-            if (hostState.crumbs.childNodes.length > 0) {
-              const sep = doc.createElement('span');
-              sep.className = 'beauty-fnav-sep';
-              sep.textContent = '›';
-              hostState.crumbs.appendChild(sep);
-            }
-
             const isLast = idx === parts.length - 1;
             if (!inWorkspace && idx === 0 && fullPath.startsWith('/')) {
               acc = '/' + seg;
@@ -341,17 +391,60 @@
               acc = acc ? acc + '/' + seg : seg;
             }
             const segDir = isLast ? parentDir : (/^[A-Za-z]:$/.test(acc) ? acc + '/' : acc);
+            crumbDescs.push({ label: seg, dir: segDir, isLast, isDir: !isLast });
+          });
+
+          /* Keep the bar compact instead of relying on horizontal scroll to reveal a long
+             path: show the root (when there is one) plus the last few segments, and fold any
+             skipped ancestors into a single clickable "…" rather than letting every segment
+             fight for space (or run off-screen) once the path gets deep \u2014 whether that depth
+             comes from being outside the workspace or just a nested project folder. */
+          const headCount = (inWorkspace || cwd) ? 1 : 0;
+          const MAX_TAIL = (inWorkspace || cwd) ? 3 : 2;
+          let visible = crumbDescs;
+          let hidden = [];
+          if (crumbDescs.length > headCount + MAX_TAIL + 1) {
+            const head = crumbDescs.slice(0, headCount);
+            const tail = crumbDescs.slice(crumbDescs.length - MAX_TAIL);
+            hidden = crumbDescs.slice(headCount, crumbDescs.length - MAX_TAIL);
+            visible = hidden.length ? head.concat([{ isEllipsis: true }], tail) : crumbDescs;
+          }
+
+          visible.forEach((desc) => {
+            if (hostState.crumbs.childNodes.length > 0) {
+              const sep = doc.createElement('span');
+              sep.className = 'beauty-fnav-sep';
+              sep.textContent = '›';
+              hostState.crumbs.appendChild(sep);
+            }
+
+            if (desc.isEllipsis) {
+              const ellBtn = doc.createElement('button');
+              ellBtn.type = 'button';
+              ellBtn.className = 'beauty-fnav-crumb';
+              const ellTxt = doc.createElement('span');
+              ellTxt.textContent = '…';
+              ellBtn.appendChild(ellTxt);
+              ellBtn.title = hidden.map((h) => h.label).join(' / ');
+              ellBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openHiddenCrumbsDropdown(ellBtn, hidden, hostState);
+              });
+              hostState.crumbs.appendChild(ellBtn);
+              return;
+            }
+
             const btn = doc.createElement('button');
             btn.type = 'button';
             btn.className = 'beauty-fnav-crumb';
-            if (isLast) btn.setAttribute('data-current', '1');
-            btn.appendChild(iconNode(seg, !isLast));
+            if (desc.isLast) btn.setAttribute('data-current', '1');
+            btn.appendChild(iconNode(desc.label, desc.isDir));
             const txt = doc.createElement('span');
-            txt.textContent = seg;
+            txt.textContent = desc.label;
             btn.appendChild(txt);
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              openDirDropdown(btn, segDir, hostState);
+              openDirDropdown(btn, desc.dir, hostState);
             });
             hostState.crumbs.appendChild(btn);
           });

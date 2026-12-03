@@ -75,6 +75,13 @@
 
         let observedTabsWrap = null;
         let ro = null;
+        let deferredTabInk = false;
+        env.on(window, 'dsh-beautify-switch-end', () => {
+          if (deferredTabInk && observedTabsWrap && observedTabsWrap.isConnected) {
+            deferredTabInk = false;
+            syncTabInk(observedTabsWrap, true);
+          }
+        });
 
         const syncTabInk = (tabsWrap, immediate) => {
           if (!tabsWrap || !tabsWrap.isConnected) return;
@@ -92,7 +99,13 @@
             if (ro) ro.disconnect();
             observedTabsWrap = tabsWrap;
             if (typeof ResizeObserver === 'function') {
-              ro = new ResizeObserver(() => syncTabInk(tabsWrap, true));
+              ro = new ResizeObserver(() => {
+                if (window.__dshBeautifySwitching) {
+                  deferredTabInk = true;
+                  return;
+                }
+                syncTabInk(tabsWrap, true);
+              });
               ro.observe(tabsWrap);
             }
           }

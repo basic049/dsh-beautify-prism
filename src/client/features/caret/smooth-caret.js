@@ -461,19 +461,30 @@
         }
 
         if (typeof ResizeObserver === 'function') {
+          let deferredCaretSettle = false;
           resizeObserver = new ResizeObserver(() => {
-            if (host) settle(320);
+            if (window.__dshBeautifySwitching) {
+              deferredCaretSettle = true;
+              return;
+            }
+            if (host) settle(240);
           });
           const ro = resizeObserver;
           listeners.push(() => ro.disconnect());
+          bind(window, 'dsh-beautify-switch-end', () => {
+            if (deferredCaretSettle) {
+              deferredCaretSettle = false;
+              if (host) schedule();
+            }
+          });
         }
 
-        // Closing the shell panes is also a good moment to re-measure before React commits.
+        // Closing the shell panes is also a good moment to re-measure once the drawer finishes.
         bind(doc, 'click', (e) => {
           const t = e.target;
           if (!host || !t || !t.closest) return;
           if (t.closest('[data-sidebar-toggle],[data-sidebar-opener],[data-rightbar-col],[data-shell-leading]')) {
-            settle(600);
+            if (!window.__dshBeautifySwitching) settle(260);
           }
         }, { capture: true, passive: true });
 

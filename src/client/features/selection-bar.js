@@ -35,24 +35,25 @@
             '  inset: 0;',
             '  pointer-events: none;',
             '  z-index: 2147481990;',
+            '  opacity: 0;',
+            '  transition: opacity 110ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  will-change: opacity;',
             '}',
-            '@keyframes beauty-sel-pill-in {',
-            '  from { opacity: 0; transform: scale(0.95); }',
-            '  to   { opacity: 1; transform: scale(1); }',
+            '.beauty-sel-glow-layer[data-visible="1"] {',
+            '  opacity: 1;',
             '}',
             '.beauty-sel-pill {',
             '  position: fixed;',
+            '  top: 0;',
+            '  left: 0;',
             '  border-radius: 6px;',
             '  corner-shape: round !important;',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 36%, transparent);',
-            '  transform-origin: center;',
-            '  animation: beauty-sel-pill-in var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
-            '  will-change: transform, opacity;',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 22%, transparent);',
+            '  pointer-events: none;',
+            '  will-change: transform;',
             '}',
             'body[data-ds-dark-theme] .beauty-sel-pill {',
             '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 42%, transparent);',
             '}',
             '.beauty-sel-bar {',
             '  position: fixed;',
@@ -122,54 +123,156 @@
 
         let bar = null;
         let glowLayer = null;
+        let glowPills = [];
+        let glowRaf = 0;
         let currentKey = '';
         let checkTimer = 0;
         let copyTimer = 0;
         let isDragging = false;
 
         const clearGlow = () => {
+          if (glowRaf) {
+            cancelAnimationFrame(glowRaf);
+            glowRaf = 0;
+          }
           doc.documentElement.removeAttribute('data-beautify-selection-glow');
           if (glowLayer && glowLayer.parentNode) glowLayer.remove();
           glowLayer = null;
+          glowPills = [];
+        };
+
+        /* Merge fragmented inline client rects (code badges, links, spans) on the same visual
+           line into one clean, uniform-height rounded band so multi-span selections never break
+           into mismatched nested boxes. */
+        const mergeLineRects = (rawRects) => {
+          const valid = [];
+          for (const r of rawRects) {
+            if (!r || r.width < 1.5 || r.height < 6) continue;
+            valid.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+          }
+          if (!valid.length) return [];
+          valid.sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left));
+
+          const lines = [];
+          for (const r of valid) {
+            const rh = r.bottom - r.top;
+            let merged = false;
+            for (let i = lines.length - 1; i >= 0; i -= 1) {
+              const line = lines[i];
+              const overlap = Math.min(line.bottom, r.bottom) - Math.max(line.top, r.top);
+              const minH = Math.min(line.bottom - line.top, rh);
+              if (overlap >= minH * 0.45) {
+                line.left = Math.min(line.left, r.left);
+                line.right = Math.max(line.right, r.right);
+                line.top = Math.min(line.top, r.top);
+                line.bottom = Math.max(line.bottom, r.bottom);
+                merged = true;
+                break;
+              }
+            }
+            if (!merged) lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+          }
+          return lines;
         };
 
         const paintRoundedGlow = (range) => {
-          clearGlow();
-          if (!range) return;
-          const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
-          if (!rects.length || rects.length > 64) return;
-          const layer = doc.createElement('div');
-          layer.className = 'beauty-sel-glow-layer';
-          layer.setAttribute('data-beautify-owned', '');
-          layer.setAttribute('aria-hidden', 'true');
-          let count = 0;
-          for (const r of rects) {
-            if (r.width < 2 || r.height < 6) continue;
-            const pill = doc.createElement('div');
-            pill.className = 'beauty-sel-pill';
-            pill.style.left = Math.round(r.left - 2) + 'px';
-            pill.style.top = Math.round(r.top - 1) + 'px';
-            pill.style.width = Math.round(r.width + 4) + 'px';
-            pill.style.height = Math.round(r.height + 2) + 'px';
-            layer.appendChild(pill);
-            count++;
+          if (!range) {
+            clearGlow();
+            return;
           }
-          if (count > 0) {
-            doc.documentElement.setAttribute('data-beautify-selection-glow', '1');
-            doc.body.appendChild(layer);
-            glowLayer = layer;
+          const raw = Array.from(range.getClientRects ? range.getClientRects() : []);
+          const lines = mergeLineRects(raw);
+          if (!lines.length || lines.length > 64) {
+            clearGlow();
+            return;
+          }
+
+          let isFresh = false;
+          if (!glowLayer || !glowLayer.isConnected) {
+            glowLayer = doc.createElement('div');
+            glowLayer.className = 'beauty-sel-glow-layer';
+            glowLayer.setAttribute('data-beautify-owned', '');
+            glowLayer.setAttribute('aria-hidden', 'true');
+            doc.body.appendChild(glowLayer);
+            glowPills = [];
+            isFresh = true;
+          }
+
+          /* Reuse existing pill DOM nodes in place during drag so selectionchange never
+             destroys/recreates nodes or replays entrance animations (zero flicker). */
+          for (let i = 0; i < lines.length; i += 1) {
+            const r = lines[i];
+            let pill = glowPills[i];
+            if (!pill) {
+              pill = doc.createElement('div');
+              pill.className = 'beauty-sel-pill';
+              glowLayer.appendChild(pill);
+              glowPills.push(pill);
+            }
+            const x = Math.round(r.left - 3);
+            const y = Math.round(r.top - 1);
+            const w = Math.max(4, Math.round(r.right - r.left + 6));
+            const h = Math.max(12, Math.round(r.bottom - r.top + 2));
+            pill.style.display = '';
+            pill.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
+            pill.style.width = w + 'px';
+            pill.style.height = h + 'px';
+          }
+          for (let i = lines.length; i < glowPills.length; i += 1) {
+            glowPills[i].style.display = 'none';
+          }
+
+          doc.documentElement.setAttribute('data-beautify-selection-glow', '1');
+          if (isFresh) {
+            if (prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') {
+              glowLayer.setAttribute('data-visible', '1');
+            } else {
+              requestAnimationFrame(() => {
+                if (glowLayer && glowLayer.isConnected) glowLayer.setAttribute('data-visible', '1');
+              });
+            }
           }
         };
 
-        const hideBar = () => {
+        const scheduleGlowPaint = () => {
+          if (glowRaf) return;
+          glowRaf = requestAnimationFrame(() => {
+            glowRaf = 0;
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+              clearGlow();
+              return;
+            }
+            const anchorEl =
+              sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode && sel.anchorNode.parentElement;
+            if (
+              anchorEl &&
+              anchorEl.closest &&
+              !anchorEl.closest('[data-beautify-owned], .beauty-sel-bar, [data-composer-card]') &&
+              anchorEl.closest('[data-chat-flow], [data-conversation-scroll], [data-textpreview-content], [data-code-preview]')
+            ) {
+              try {
+                paintRoundedGlow(sel.getRangeAt(0));
+              } catch (_) {}
+            } else {
+              clearGlow();
+            }
+          });
+        };
+
+        const hideBarOnly = () => {
           if (copyTimer) {
             clearTimeout(copyTimer);
             copyTimer = 0;
           }
-          clearGlow();
           if (bar && bar.parentNode) bar.remove();
           bar = null;
           currentKey = '';
+        };
+
+        const hideBar = () => {
+          hideBarOnly();
+          clearGlow();
         };
 
         const insertIntoComposer = (text) => {
@@ -367,7 +470,6 @@
           if (inChat && !anchorEl.closest('[data-composer-card]')) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
-            paintRoundedGlow(range);
             showBar('chat:' + text, rect, [
               {
                 label: '引用',
@@ -402,6 +504,7 @@
                 },
               },
             ]);
+            paintRoundedGlow(range);
             return;
           }
 
@@ -409,7 +512,6 @@
           if (sidebarFile) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
-            paintRoundedGlow(range);
             showBar('file:' + sidebarFile + ':' + text, rect, [
               {
                 label: '引用',
@@ -442,6 +544,7 @@
                 },
               },
             ]);
+            paintRoundedGlow(range);
             return;
           }
 
@@ -494,22 +597,40 @@
               }
               return;
             }
-            const anchorEl =
-              sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode && sel.anchorNode.parentElement;
-            if (
-              anchorEl &&
-              anchorEl.closest &&
-              !anchorEl.closest('[data-beautify-owned], .beauty-sel-bar, [data-composer-card]') &&
-              anchorEl.closest('[data-chat-flow], [data-conversation-scroll], [data-textpreview-content], [data-code-preview]')
-            ) {
-              try {
-                paintRoundedGlow(sel.getRangeAt(0));
-              } catch (_) {}
-            }
+            scheduleGlowPaint();
           },
           true,
         );
-        env.on(doc, 'scroll', hideBar, true);
+        /* On scroll, the toolbar always closes (repositioning a floating menu while the
+           page moves underneath it is distracting), but the rounded selection highlight
+           should keep tracking the real text instead of being hidden, or left stuck at its
+           pre-scroll position until something else corrects it later. Recomputing the glow
+           from the live Range on an rAF-throttled scroll handler keeps it correctly anchored
+           while the container scrolls. */
+        let scrollGlowRaf = 0;
+        const onScroll = () => {
+          hideBarOnly();
+          const sel = window.getSelection();
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+            clearGlow();
+            return;
+          }
+          if (scrollGlowRaf) return;
+          scrollGlowRaf = requestAnimationFrame(() => {
+            scrollGlowRaf = 0;
+            const sel2 = window.getSelection();
+            if (!sel2 || sel2.isCollapsed || sel2.rangeCount === 0) {
+              clearGlow();
+              return;
+            }
+            try {
+              paintRoundedGlow(sel2.getRangeAt(0));
+            } catch (_) {
+              clearGlow();
+            }
+          });
+        };
+        env.on(doc, 'scroll', onScroll, true);
         env.on(
           doc,
           'keydown',
@@ -521,6 +642,7 @@
 
         env.dispose(() => {
           if (checkTimer) clearTimeout(checkTimer);
+          if (scrollGlowRaf) cancelAnimationFrame(scrollGlowRaf);
           hideBar();
         });
       },

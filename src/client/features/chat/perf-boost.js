@@ -10,6 +10,7 @@
         env.dispose(() => {
           root.removeAttribute('data-beautify-perf');
           root.removeAttribute('data-beauty-switching');
+          root.style.removeProperty('--beauty-rb-lock-w');
           window.__dshBeautifySwitching = false;
         });
 
@@ -34,17 +35,34 @@
             '  contain-intrinsic-size: auto 20px;',
             '}',
             /* Keep smooth drawer animation on sidebar/rightbar open & close with --ease-drawer,
-               while pausing expensive backdrop-filter blur during the transition to prevent jank. */
+               while locking closing rightbar inner width (zero code/text reflow!) and shedding
+               expensive blur/shadows during the transition so closing is even smoother than native. */
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] {',
-            '  transition: grid-template-columns var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '  transition: grid-template-columns var(--b-dur-drawer, 210ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_handle"] {',
-            '  transition: left var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '  transition: left var(--b-dur-drawer, 210ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_centerCol"],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_rightbarCol"],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_sidebarCol"] {',
+            '  contain: layout style !important;',
+            '  overflow: hidden !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating][data-rightbar-collapsed] [class*="mP3x-q_rightbarCol"] > * {',
+            '  min-width: var(--beauty-rb-lock-w, 420px) !important;',
+            '  contain: layout style paint !important;',
+            '  pointer-events: none !important;',
+            '  opacity: 0 !important;',
+            '  transition: opacity 110ms cubic-bezier(0.23, 1, 0.32, 1) !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-composer-card],',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-beauty-surface="1"] {',
             '  -webkit-backdrop-filter: none !important;',
             '  backdrop-filter: none !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] .beauty-prism-glint-layer {',
+            '  display: none !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer] [class*="mP3x-q_sidebarCol"],',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer][data-sidebar-collapsed] [class*="mP3x-q_sidebarCol"] {',
@@ -73,7 +91,7 @@
         let lastRightCollapsed = null;
         let lastLeftCollapsed = null;
 
-        const markSwitching = (ms = 180) => {
+        const markSwitching = (ms = 220) => {
           root.setAttribute('data-beauty-switching', '1');
           window.__dshBeautifySwitching = true;
           if (switchTimer) clearTimeout(switchTimer);
@@ -81,6 +99,7 @@
             switchTimer = 0;
             root.removeAttribute('data-beauty-switching');
             window.__dshBeautifySwitching = false;
+            try { window.dispatchEvent(new Event('dsh-beautify-switch-end')); } catch (_) {}
           }, ms);
         };
 
@@ -104,7 +123,7 @@
 
         const getDrawerDur = () => {
           const raw = getComputedStyle(root).getPropertyValue('--b-dur-drawer');
-          return Math.max(120, Math.round(parseFloat(raw) || 245));
+          return Math.max(120, Math.round(parseFloat(raw) || 210));
         };
 
         const mo = new MutationObserver((records) => {
@@ -122,18 +141,14 @@
               const collapsed = target.hasAttribute('data-rightbar-collapsed');
               if (lastRightCollapsed !== null && collapsed !== lastRightCollapsed) {
                 const dur = getDrawerDur();
-                markSwitching(dur);
-                if (!collapsed) {
-                  const rightCol = target.querySelector('[class*="mP3x-q_rightbarCol"]');
-                  requestAnimationFrame(() => animatePane(rightCol, 18, dur));
-                } else {
-                  const centerCol = target.querySelector('[class*="mP3x-q_centerCol"]');
-                  if (centerCol && typeof centerCol.animate === 'function' && !prefersReducedMotion() && configApi.get('motion', 'balanced') !== 'off') {
-                    centerCol.animate(
-                      [{ opacity: 0.92 }, { opacity: 1 }],
-                      { duration: Math.round(dur * 0.7), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-                    );
-                  }
+                const rightCol = target.querySelector('[class*="mP3x-q_rightbarCol"]');
+                if (collapsed && rightCol) {
+                  const lockW = Math.round(rightCol.getBoundingClientRect().width);
+                  if (lockW > 120) root.style.setProperty('--beauty-rb-lock-w', lockW + 'px');
+                }
+                markSwitching(dur + 40);
+                if (!collapsed && rightCol) {
+                  requestAnimationFrame(() => animatePane(rightCol, 16, dur));
                 }
               }
               lastRightCollapsed = collapsed;
@@ -141,7 +156,7 @@
               const collapsed = target.hasAttribute('data-sidebar-collapsed');
               if (lastLeftCollapsed !== null && collapsed !== lastLeftCollapsed && !target.hasAttribute('data-sidebar-drawer')) {
                 const dur = getDrawerDur();
-                markSwitching(dur);
+                markSwitching(dur + 40);
                 if (!collapsed) {
                   const leftCol = target.querySelector('[class*="mP3x-q_sidebarCol"]');
                   requestAnimationFrame(() => animatePane(leftCol, -16, dur));

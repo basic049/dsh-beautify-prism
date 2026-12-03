@@ -1,6 +1,16 @@
 # Changelog
 
-> `0.x.y` versions are public beta releases; `1.0.0` will mark the first stable release.
+> `0.x.y` versions were public beta releases; `v1.0.0` marks the first stable release.
+
+## v1.0.0 (2026-12-04)
+
+### First Stable Release — Polish, Continuity Motion & Performance
+- **Pure-GPU Effort Slider (`effort-slider`)**: Rebuilt track fill, purple nebula, and 22-star particle layers to use 100% GPU `translate3d` + `opacity` inside an `overflow: hidden` track shell (zero `width` / `clip-path` / gradient repaints, zero particle overflow); fixed DOM-mount measurement order and `ResizeObserver` tick alignment so the white knob aligns pixel-perfectly with every detent.
+- **Zero-Reflow Sidebar & Global Switch Performance (`perf-boost`, `agy-shell`, `scroll-fade`, `view-transition`, `smooth-caret`)**: Locked closing right-sidebar inner width (`--beauty-rb-lock-w` + `contain: layout style paint`) with a crisp 110ms fade so code previews never reflow/rewrap mid-close; deferred 4 global `ResizeObserver` callbacks during drawer/session transitions and flushed cleanly on `dsh-beautify-switch-end`.
+- **Unified Rounded Text Selection Without Flicker (`selection-bar`)**: Merged fragmented inline client rects (code badges, links, text spans) into uniform-height per-line rounded bands (`border-radius: 6px; corner-shape: round`), reused pill DOM nodes in place across `selectionchange` to eliminate drag flicker, persisted highlight after toolbar rebuild, and tracked live selection rects during scroll.
+- **Non-Destructive Prism Pointer Glint (`prism-lighting`)**: Replaced the `[data-composer-card]` `background-image !important` override with an isolated GPU `.beauty-prism-glint-layer` + `translate3d` orb so the composer's native top sheen, specular rim, and focus halo stay intact when hovering.
+- **Scroll-Locked Workspace Active Pill (`sidebar-compact`)**: Anchored the shared active session pill inside the true scrollable host container (`position: relative !important`) and snapped same-row updates so scrolling the workspace list never causes the highlight pill to drift.
+- **Reliable Telemetry Popovers & Batched Breadcrumb Navigation (`agy-shell`, `sidebar-file-nav`)**: Fixed the `ReferenceError` on `breakdown` so context, speed, and quota popovers reliably open; added animation-frame batched directory listing for large non-workspace folders and compact `…` ancestor collapsing for deep paths.
 
 ## v0.1.5 (2026-12-03)
 

@@ -55,22 +55,38 @@
             '  --ces-accent: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-450, #4d93f8));',
             '  box-sizing: border-box; width: 100%; min-width: 0;',
             '}',
+            '.ces-track-shell {',
+            '  position: relative; box-sizing: border-box; width: 100%; height: ' + TRACK_HEIGHT + 'px; margin-top: 2px;',
+            '  border-radius: 9999px; corner-shape: round !important;',
+            '}',
+            '.ces-track-glow {',
+            '  position: absolute; inset: 0; border-radius: 9999px; corner-shape: round !important;',
+            '  pointer-events: none; opacity: 0; will-change: opacity;',
+            '  box-shadow: 0 0 16px rgba(168, 85, 247, 0.52);',
+            '}',
             '.ces-track {',
-            '  position: relative; box-sizing: border-box; height: ' + TRACK_HEIGHT + 'px; margin-top: 2px;',
-            '  border-radius: 9999px; corner-shape: round !important; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
+            '  position: relative; box-sizing: border-box; width: 100%; height: 100%;',
+            '  border-radius: 9999px; corner-shape: round !important; overflow: hidden !important;',
+            '  background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
             '  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;',
+            '  transform: translateZ(0); isolation: isolate;',
             '}',
             '.ces-track:focus-visible {',
             '  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent));',
             '  outline-offset: 2px;',
             '}',
-            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; pointer-events: none; }',
+            '.ces-fill {',
+            '  position: absolute; inset: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important;',
+            '  background: rgb(' + COLOR_BLUE.join(',') + ');',
+            '  pointer-events: none; will-change: transform;',
+            '}',
             '.ces-tick {',
-            '  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
+            '  position: absolute; top: 50%; left: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
             '  border-radius: 50%; corner-shape: round !important; pointer-events: none;',
             '  background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 24%, transparent);',
+            '  z-index: 2;',
             '}',
-            '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.55); }',
+            '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.62); }',
             '.ces-knob {',
             '  position: absolute; top: 50%; left: 0; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
             '  margin: ' + -(KNOB_RADIUS - 2) + 'px 0 0 ' + -(KNOB_RADIUS - 2) + 'px;',
@@ -78,20 +94,18 @@
             '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);',
             '  will-change: transform;',
             '  pointer-events: none;',
-            '}',
-            '.ces-inline[data-energy="1"] .ces-track {',
-            '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
+            '  z-index: 3;',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
-            '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
+            '  position: absolute; inset: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; opacity: 0; will-change: transform, opacity;',
             '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
             '}',
             '.ces-stars {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
-            '  pointer-events: none; transition: opacity 0.2s ease;',
+            '  position: absolute; inset: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; will-change: transform, opacity;',
             '}',
             '.ces-star {',
             '  position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; pointer-events: none;',
@@ -100,7 +114,7 @@
             '.ces-star__dot {',
             '  position: absolute; left: 100%; top: 0; width: 3px; height: 3px; margin-left: -1.5px;',
             '  border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, 0.85);',
-            '  opacity: var(--ces-b, 1); transform: scale(var(--ces-b, 1));',
+            '  will-change: opacity, transform;',
             '}',
             '@keyframes ces-star-sweep {',
             '  0%   { transform: translate3d(0, 0, 0); opacity: 0; }',
@@ -298,6 +312,14 @@
           inline.className = 'ces-inline';
           wrap.appendChild(inline);
 
+          const trackShell = doc.createElement('div');
+          trackShell.className = 'ces-track-shell';
+          inline.appendChild(trackShell);
+
+          const trackGlow = doc.createElement('div');
+          trackGlow.className = 'ces-track-glow';
+          trackShell.appendChild(trackGlow);
+
           const track = doc.createElement('div');
           track.className = 'ces-track';
           track.setAttribute('role', 'slider');
@@ -305,7 +327,7 @@
           track.setAttribute('aria-label', '推理等级');
           track.setAttribute('aria-valuemin', '0');
           track.setAttribute('aria-valuemax', String(efforts.length - 1));
-          inline.appendChild(track);
+          trackShell.appendChild(track);
 
           const fill = doc.createElement('div');
           fill.className = 'ces-fill';
@@ -339,10 +361,23 @@
           }
           track.appendChild(starsLayer);
 
-          const tickEls = efforts.map((_, i) => {
+          /* Cache each star's Animation reference once instead of calling getAnimations()
+             on every rAF frame \u2014 that DOM call, repeated across 22 elements whenever the
+             playback rate ticks (which can happen on nearly every frame during a drag), was
+             the dominant cause of the drag stutter. */
+          const starAnimRefs = new Array(starEls.length).fill(null);
+          const resolveStarAnim = (s) => {
+            if (starAnimRefs[s]) return starAnimRefs[s];
+            const el = starEls[s];
+            if (typeof el.getAnimations !== 'function') return null;
+            const anims = el.getAnimations();
+            if (anims && anims.length) starAnimRefs[s] = anims[0];
+            return starAnimRefs[s];
+          };
+
+          const tickEls = efforts.map(() => {
             const t = doc.createElement('span');
             t.className = 'ces-tick';
-            t.style.left = knobOffsetOf(pctFromIndex(i, efforts.length));
             track.appendChild(t);
             return t;
           });
@@ -355,45 +390,76 @@
           const starSpan = 1 - starAnchor;
 
           let lastRate = -1;
+          let lastPaintedIdx = -1;
+          let lastStarBucket = -1;
+          let cachedTrackW = 0;
+
+          const layoutTicks = (trackW) => {
+            const usable = Math.max(1, trackW - KNOB_SIZE);
+            for (let i = 0; i < tickEls.length; i += 1) {
+              const tp = pctFromIndex(i, efforts.length);
+              const tx = KNOB_RADIUS + tp * usable;
+              tickEls[i].style.transform = 'translate3d(' + tx.toFixed(2) + 'px, 0, 0)';
+            }
+          };
+
+          const measureTrackW = () => {
+            const w = track.getBoundingClientRect().width || track.clientWidth || 0;
+            if (w > KNOB_SIZE + 8 && Math.abs(w - cachedTrackW) > 0.25) {
+              cachedTrackW = w;
+              layoutTicks(w);
+            }
+            return cachedTrackW || 240;
+          };
+
           const paint = (pct, shownIdx) => {
             idx = clamp(shownIdx, 0, efforts.length - 1);
             const p = clamp01(pct);
             const energy = energyFor(p);
-            const trackW = track.clientWidth || 260;
+            const trackW = cachedTrackW > KNOB_SIZE + 8 ? cachedTrackW : measureTrackW();
             const usable = Math.max(1, trackW - KNOB_SIZE);
             const cx = KNOB_RADIUS + p * usable;
-            const fillW = Math.min(trackW, cx + KNOB_RADIUS);
+            /* Pure GPU translate3d shift inside overflow:hidden .ces-track: zero clip-path, zero width, zero gradient repaint. */
+            const shiftX = Math.min(0, cx + KNOB_RADIUS - trackW);
+            const shiftTf = 'translate3d(' + shiftX.toFixed(2) + 'px, 0, 0)';
+
             inline.setAttribute('data-energy', energy > 0 ? '1' : '0');
-            inline.style.setProperty('--ces-energy', String(energy));
-            fill.style.width = fillW.toFixed(1) + 'px';
-            fill.style.background = fillBackgroundFor(p);
-            energyLayer.style.width = fillW.toFixed(1) + 'px';
-            starsLayer.style.width = fillW.toFixed(1) + 'px';
+            trackGlow.style.opacity = energy.toFixed(3);
+            fill.style.transform = shiftTf;
+            energyLayer.style.transform = shiftTf;
+            energyLayer.style.opacity = energy.toFixed(3);
+            starsLayer.style.transform = shiftTf;
             starsLayer.style.opacity = starLayerOpacityFor(p).toFixed(3);
-            knob.style.transform = 'translate3d(' + cx.toFixed(1) + 'px, 0, 0)';
-            valEl.textContent = efforts[idx].name;
-            valEl.style.color = valueColorFor(p, efforts[idx]);
-            track.setAttribute('aria-valuenow', String(idx));
-            track.setAttribute('aria-valuetext', efforts[idx].name);
-            tickEls.forEach((t, i) => t.setAttribute('data-on', i <= idx ? '1' : '0'));
+            knob.style.transform = 'translate3d(' + cx.toFixed(2) + 'px, 0, 0)';
+            if (idx !== lastPaintedIdx) {
+              lastPaintedIdx = idx;
+              valEl.textContent = efforts[idx].name;
+              valEl.style.color = valueColorFor(p, efforts[idx]);
+              track.setAttribute('aria-valuenow', String(idx));
+              track.setAttribute('aria-valuetext', efforts[idx].name);
+              tickEls.forEach((t, i) => t.setAttribute('data-on', i <= idx ? '1' : '0'));
+            }
 
             const starProgress = starSpan > 1e-6 ? clamp01((p - starAnchor) / starSpan) : p;
-            const starGlow = 0.45 + 0.55 * starProgress;
-            const rate = Math.round(speedFor(p) * 10) / 10;
+            const starBucket = Math.round(starProgress * 12);
+            const rate = Math.round(speedFor(p) * 4) / 4;
             const rateChanged = rate !== lastRate;
             if (rateChanged) lastRate = rate;
-            for (let s = 0; s < PARTICLES.length; s += 1) {
-              const threshold = s / PARTICLES.length;
-              const reveal = clamp01((starProgress - threshold) / 0.22);
-              const b = (STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(s, 61)) * starGlow;
-              starDots[s].style.setProperty('--ces-b', b.toFixed(3));
-              starDots[s].style.opacity = reveal.toFixed(3);
-              if (rateChanged) {
-                try {
-                  if (typeof starEls[s].getAnimations === 'function') {
-                    for (const anim of starEls[s].getAnimations()) anim.playbackRate = rate;
+            if (starBucket !== lastStarBucket || rateChanged) {
+              lastStarBucket = starBucket;
+              const starGlow = 0.45 + 0.55 * starProgress;
+              for (let s = 0; s < PARTICLES.length; s += 1) {
+                const threshold = s / PARTICLES.length;
+                const reveal = clamp01((starProgress - threshold) / 0.22);
+                const b = (STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(s, 61)) * starGlow;
+                starDots[s].style.opacity = (reveal * b).toFixed(3);
+                starDots[s].style.transform = 'scale(' + b.toFixed(3) + ')';
+                if (rateChanged) {
+                  const anim = resolveStarAnim(s);
+                  if (anim) {
+                    try { anim.playbackRate = rate; } catch (_) {}
                   }
-                } catch (_) {}
+                }
               }
             }
           };
@@ -423,6 +489,7 @@
           };
 
           let pendingEffortId = lastCommittedId;
+          const cachedTriggerEffort = doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
           const flushPending = () => {
             if (pendingEffortId && pendingEffortId !== lastCommittedId) {
               const targetId = pendingEffortId;
@@ -434,50 +501,99 @@
           const commit = (targetIdx) => {
             const clamped = clamp(Math.round(targetIdx), 0, efforts.length - 1);
             const chosen = efforts[clamped];
-            if (!chosen) return;
+            if (!chosen || chosen.id === pendingEffortId) return;
             /* Decoupled from live menu re-render: store pendingEffortId locally while menu is open
                so dragging/picking never reloads or jerks the model list, then flush on menu close. */
             pendingEffortId = chosen.id;
-            const triggerEffort = doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
-            if (triggerEffort) triggerEffort.textContent = chosen.name;
+            const el =
+              cachedTriggerEffort && cachedTriggerEffort.isConnected
+                ? cachedTriggerEffort
+                : doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
+            if (el) el.textContent = chosen.name;
           };
 
-          paint(motion.x, idx);
+          /* Append to DOM BEFORE first measurement & paint so track width is real, never 0/260 fallback. */
+          menu.appendChild(wrap);
+          activeFooter = wrap;
+          activeFooter.__flushPending = flushPending;
 
-          const pctAt = (clientX) => {
-            const r = track.getBoundingClientRect();
+          measureTrackW();
+          paint(motion.x, idx);
+          raf(() => {
+            if (!wrap.isConnected) return;
+            const prevW = cachedTrackW;
+            measureTrackW();
+            if (cachedTrackW !== prevW) paint(motion.x, idx);
+          });
+
+          if (typeof ResizeObserver === 'function') {
+            const ro = new ResizeObserver(() => {
+              if (!wrap.isConnected) {
+                ro.disconnect();
+                return;
+              }
+              const prevW = cachedTrackW;
+              measureTrackW();
+              if (cachedTrackW !== prevW) paint(motion.x, idx);
+            });
+            ro.observe(track);
+            activeFooter.__ro = ro;
+          }
+
+          /* Measure the track geometry once at drag start and reuse it for the whole gesture. */
+          let dragRect = null;
+          let dragRaf = 0;
+          let pendingDragPct = 0;
+          let pendingDragIdx = idx;
+          const pctAt = (clientX, rect) => {
+            const r = rect || track.getBoundingClientRect();
             const usable = Math.max(1, r.width - KNOB_SIZE);
             return clamp01((clientX - (r.left + KNOB_RADIUS)) / usable);
+          };
+
+          const flushDragFrame = () => {
+            dragRaf = 0;
+            if (!dragging) return;
+            motion.x = pendingDragPct;
+            motion.target = pendingDragPct;
+            motion.v = 0;
+            motion.a = 0;
+            paint(pendingDragPct, pendingDragIdx);
           };
 
           track.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (frameId) {
+              cancelRaf(frameId);
+              frameId = 0;
+            }
             dragging = true;
             frozenIdx = null;
             try { track.setPointerCapture(e.pointerId); } catch (_) {}
-            const p = pctAt(e.clientX);
-            const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
-            motion.target = p;
-            if (prefersReducedMotion()) {
-              motion.x = pctFromIndex(nextIdx, efforts.length);
-              paint(motion.x, nextIdx);
-            } else {
-              startFrames();
+            dragRect = track.getBoundingClientRect();
+            if (dragRect.width > KNOB_SIZE + 8) {
+              cachedTrackW = dragRect.width;
+              layoutTicks(cachedTrackW);
             }
+            const p = pctAt(e.clientX, dragRect);
+            const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
+            pendingDragPct = p;
+            pendingDragIdx = nextIdx;
+            motion.x = p;
+            motion.target = p;
+            motion.v = 0;
+            motion.a = 0;
+            paint(p, nextIdx);
             commit(nextIdx, false);
           });
           track.addEventListener('pointermove', (e) => {
             if (!dragging) return;
-            const p = pctAt(e.clientX);
+            const p = pctAt(e.clientX, dragRect);
             const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
-            motion.target = p;
-            if (prefersReducedMotion()) {
-              motion.x = pctFromIndex(nextIdx, efforts.length);
-              paint(motion.x, nextIdx);
-            } else {
-              startFrames();
-            }
+            pendingDragPct = p;
+            pendingDragIdx = nextIdx;
+            if (!dragRaf) dragRaf = raf(flushDragFrame);
             commit(nextIdx, false);
           });
           const endDrag = (e) => {
@@ -485,9 +601,15 @@
             e.preventDefault();
             e.stopPropagation();
             dragging = false;
-            const p = pctAt(e.clientX);
+            if (dragRaf) {
+              cancelRaf(dragRaf);
+              dragRaf = 0;
+            }
+            const p = pctAt(e.clientX, dragRect);
+            dragRect = null;
             const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
             frozenIdx = nextIdx;
+            motion.x = p;
             motion.target = pctFromIndex(nextIdx, efforts.length);
             if (prefersReducedMotion()) {
               motion.x = motion.target;
@@ -517,14 +639,13 @@
             }
             commit(next, true);
           });
-
-          menu.appendChild(wrap);
-          activeFooter = wrap;
-          activeFooter.__flushPending = flushPending;
         }
 
         function scan() {
           if (activeFooter && !activeFooter.isConnected) {
+            if (activeFooter.__ro) {
+              try { activeFooter.__ro.disconnect(); } catch (_) {}
+            }
             if (typeof activeFooter.__flushPending === 'function') {
               try { activeFooter.__flushPending(); } catch (_) {}
             }

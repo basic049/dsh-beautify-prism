@@ -769,6 +769,11 @@
               usedTok !== null && limitTok !== null
                 ? fmtTok(usedTok) + ' / ' + fmtTok(limitTok)
                 : tokText || '';
+            /* `breakdown` was referenced without ever being declared, so every click on any
+               of the three stat buttons threw a ReferenceError here and aborted the handler
+               before it could set `data-open` \u2014 which is why none of the popovers (context
+               included) ever actually opened. Source it from the context snapshot instead. */
+            const breakdown = Array.isArray(ctxSnap && ctxSnap.breakdown) ? ctxSnap.breakdown : [];
             const hasBreakdown = breakdown.length > 0;
             const inferredTotal = usedTok !== null ? usedTok : toNumber(tokText);
             const fallbackBreakdown = (() => {
@@ -1031,7 +1036,22 @@
         };
 
         let observedCard = null;
-        const cardRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => syncSoon()) : null;
+        let deferredCardSync = false;
+        const cardRo = typeof ResizeObserver === 'function'
+          ? new ResizeObserver(() => {
+              if (window.__dshBeautifySwitching) {
+                deferredCardSync = true;
+                return;
+              }
+              syncSoon();
+            })
+          : null;
+        env.on(window, 'dsh-beautify-switch-end', () => {
+          if (deferredCardSync) {
+            deferredCardSync = false;
+            syncSoon();
+          }
+        });
         const ensureCardObserver = () => {
           if (!cardRo) return;
           const card = doc.querySelector('[data-composer-card]');

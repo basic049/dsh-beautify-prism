@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
      * 0. CORE
      * =================================================================================== */
     const NS = 'dsh-beautify';
-    const VERSION = '0.1.5';
+    const VERSION = '1.0.0';
     const CONFIG_KEY = NS + ':config';
 
     /* Every feature talks to the same document; one binding up here means a feature can never
@@ -2133,19 +2133,30 @@ window.__ModuleLoader__.load({
         }
 
         if (typeof ResizeObserver === 'function') {
+          let deferredCaretSettle = false;
           resizeObserver = new ResizeObserver(() => {
-            if (host) settle(320);
+            if (window.__dshBeautifySwitching) {
+              deferredCaretSettle = true;
+              return;
+            }
+            if (host) settle(240);
           });
           const ro = resizeObserver;
           listeners.push(() => ro.disconnect());
+          bind(window, 'dsh-beautify-switch-end', () => {
+            if (deferredCaretSettle) {
+              deferredCaretSettle = false;
+              if (host) schedule();
+            }
+          });
         }
 
-        // Closing the shell panes is also a good moment to re-measure before React commits.
+        // Closing the shell panes is also a good moment to re-measure once the drawer finishes.
         bind(doc, 'click', (e) => {
           const t = e.target;
           if (!host || !t || !t.closest) return;
           if (t.closest('[data-sidebar-toggle],[data-sidebar-opener],[data-rightbar-col],[data-shell-leading]')) {
-            settle(600);
+            if (!window.__dshBeautifySwitching) settle(260);
           }
         }, { capture: true, passive: true });
 
@@ -3958,6 +3969,11 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
               usedTok !== null && limitTok !== null
                 ? fmtTok(usedTok) + ' / ' + fmtTok(limitTok)
                 : tokText || '';
+            /* `breakdown` was referenced without ever being declared, so every click on any
+               of the three stat buttons threw a ReferenceError here and aborted the handler
+               before it could set `data-open` \u2014 which is why none of the popovers (context
+               included) ever actually opened. Source it from the context snapshot instead. */
+            const breakdown = Array.isArray(ctxSnap && ctxSnap.breakdown) ? ctxSnap.breakdown : [];
             const hasBreakdown = breakdown.length > 0;
             const inferredTotal = usedTok !== null ? usedTok : toNumber(tokText);
             const fallbackBreakdown = (() => {
@@ -4220,7 +4236,22 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
         };
 
         let observedCard = null;
-        const cardRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => syncSoon()) : null;
+        let deferredCardSync = false;
+        const cardRo = typeof ResizeObserver === 'function'
+          ? new ResizeObserver(() => {
+              if (window.__dshBeautifySwitching) {
+                deferredCardSync = true;
+                return;
+              }
+              syncSoon();
+            })
+          : null;
+        env.on(window, 'dsh-beautify-switch-end', () => {
+          if (deferredCardSync) {
+            deferredCardSync = false;
+            syncSoon();
+          }
+        });
         const ensureCardObserver = () => {
           if (!cardRo) return;
           const card = doc.querySelector('[data-composer-card]');
@@ -4342,8 +4373,33 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '  background: linear-gradient(90deg, transparent 4%, color-mix(in srgb, var(--b-accent, #4f8dff) 55%, #ffffff) 50%, transparent 96%);',
             '  box-shadow: 0 0 8px color-mix(in srgb, var(--b-accent, #4f8dff) 36%, transparent);',
             '}',
-            'html[data-beautify-prism="1"] [data-composer-card][data-beauty-glint="1"] {',
-            '  background-image: radial-gradient(220px circle at var(--beauty-px, 50%) var(--beauty-py, 0%), color-mix(in srgb, var(--b-accent, #4f8dff) 12%, rgba(255, 255, 255, 0.08)), transparent 68%) !important;',
+            'html[data-beautify-prism="1"] .beauty-prism-glint-layer {',
+            '  position: absolute;',
+            '  inset: 0;',
+            '  border-radius: inherit;',
+            '  overflow: hidden;',
+            '  pointer-events: none;',
+            '  z-index: 1;',
+            '}',
+            'html[data-beautify-prism="1"] .beauty-prism-glint-orb {',
+            '  position: absolute;',
+            '  top: 0;',
+            '  left: 0;',
+            '  width: 280px;',
+            '  height: 280px;',
+            '  margin: -140px 0 0 -140px;',
+            '  border-radius: 50%;',
+            '  pointer-events: none;',
+            '  opacity: 0;',
+            '  background: radial-gradient(circle at center, color-mix(in srgb, var(--b-accent, #4f8dff) 11%, rgba(255, 255, 255, 0.14)) 0%, color-mix(in srgb, var(--b-accent, #4f8dff) 4%, transparent) 44%, transparent 72%);',
+            '  transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  will-change: transform, opacity;',
+            '}',
+            'html[data-beautify-prism="1"] body[data-ds-dark-theme] .beauty-prism-glint-orb {',
+            '  background: radial-gradient(circle at center, color-mix(in srgb, var(--b-accent, #4f8dff) 14%, rgba(255, 255, 255, 0.08)) 0%, color-mix(in srgb, var(--b-accent, #4f8dff) 5%, transparent) 44%, transparent 72%);',
+            '}',
+            'html[data-beautify-prism="1"] .beauty-prism-glint-layer[data-on="1"] .beauty-prism-glint-orb {',
+            '  opacity: 1;',
             '}',
             'html[data-beautify-prism="1"] .beauty-stat-pop,',
             'html[data-beautify-prism="1"] .beauty-omni,',
@@ -4371,6 +4427,32 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
 
         let glintRaf = 0;
         let activeCard = null;
+        let lastX = 0;
+        let lastY = 0;
+        const glintLayers = new WeakMap();
+
+        const ensureGlintLayer = (card) => {
+          let entry = glintLayers.get(card);
+          if (entry && entry.layer.isConnected) return entry;
+          const layer = doc.createElement('div');
+          layer.className = 'beauty-prism-glint-layer';
+          layer.setAttribute('data-beautify-owned', '');
+          layer.setAttribute('aria-hidden', 'true');
+          const orb = doc.createElement('div');
+          orb.className = 'beauty-prism-glint-orb';
+          layer.appendChild(orb);
+          card.prepend(layer);
+          entry = { layer, orb };
+          glintLayers.set(card, entry);
+          return entry;
+        };
+
+        const hideActiveGlint = () => {
+          if (!activeCard) return;
+          const entry = glintLayers.get(activeCard);
+          if (entry && entry.layer.isConnected) entry.layer.setAttribute('data-on', '0');
+          activeCard = null;
+        };
 
         env.on(
           doc,
@@ -4379,33 +4461,32 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             if (prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') return;
             const card = e.target && e.target.closest ? e.target.closest('[data-composer-card]') : null;
             if (!card) {
-              if (activeCard) {
-                activeCard.removeAttribute('data-beauty-glint');
-                activeCard = null;
-              }
+              hideActiveGlint();
               return;
             }
+            if (activeCard && activeCard !== card) hideActiveGlint();
             activeCard = card;
+            lastX = e.clientX;
+            lastY = e.clientY;
             if (glintRaf) return;
-            const cx = e.clientX;
-            const cy = e.clientY;
             glintRaf = requestAnimationFrame(() => {
               glintRaf = 0;
               if (!activeCard || !activeCard.isConnected) return;
               const r = activeCard.getBoundingClientRect();
-              activeCard.style.setProperty('--beauty-px', Math.round(cx - r.left) + 'px');
-              activeCard.style.setProperty('--beauty-py', Math.round(cy - r.top) + 'px');
-              activeCard.setAttribute('data-beauty-glint', '1');
+              const entry = ensureGlintLayer(activeCard);
+              const px = Math.round(lastX - r.left);
+              const py = Math.round(lastY - r.top);
+              entry.orb.style.transform = 'translate3d(' + px + 'px, ' + py + 'px, 0)';
+              entry.layer.setAttribute('data-on', '1');
             });
           },
           { passive: true },
         );
+        env.on(doc, 'pointerleave', hideActiveGlint, { passive: true });
 
         env.dispose(() => {
           if (glintRaf) cancelAnimationFrame(glintRaf);
-          for (const el of doc.querySelectorAll('[data-beauty-glint]')) {
-            el.removeAttribute('data-beauty-glint');
-          }
+          for (const el of doc.querySelectorAll('.beauty-prism-glint-layer')) el.remove();
         });
       },
     };
@@ -4467,22 +4548,38 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '  --ces-accent: var(--dsw-alias-state-business-primary, var(--dsw-static-blue-450, #4d93f8));',
             '  box-sizing: border-box; width: 100%; min-width: 0;',
             '}',
+            '.ces-track-shell {',
+            '  position: relative; box-sizing: border-box; width: 100%; height: ' + TRACK_HEIGHT + 'px; margin-top: 2px;',
+            '  border-radius: 9999px; corner-shape: round !important;',
+            '}',
+            '.ces-track-glow {',
+            '  position: absolute; inset: 0; border-radius: 9999px; corner-shape: round !important;',
+            '  pointer-events: none; opacity: 0; will-change: opacity;',
+            '  box-shadow: 0 0 16px rgba(168, 85, 247, 0.52);',
+            '}',
             '.ces-track {',
-            '  position: relative; box-sizing: border-box; height: ' + TRACK_HEIGHT + 'px; margin-top: 2px;',
-            '  border-radius: 9999px; corner-shape: round !important; background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
+            '  position: relative; box-sizing: border-box; width: 100%; height: 100%;',
+            '  border-radius: 9999px; corner-shape: round !important; overflow: hidden !important;',
+            '  background: var(--dsw-alias-border-l1, rgba(15, 17, 21, 0.08));',
             '  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;',
+            '  transform: translateZ(0); isolation: isolate;',
             '}',
             '.ces-track:focus-visible {',
             '  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--ces-accent));',
             '  outline-offset: 2px;',
             '}',
-            '.ces-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; pointer-events: none; }',
+            '.ces-fill {',
+            '  position: absolute; inset: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important;',
+            '  background: rgb(' + COLOR_BLUE.join(',') + ');',
+            '  pointer-events: none; will-change: transform;',
+            '}',
             '.ces-tick {',
-            '  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
+            '  position: absolute; top: 50%; left: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px;',
             '  border-radius: 50%; corner-shape: round !important; pointer-events: none;',
             '  background: color-mix(in srgb, var(--dsw-alias-label-primary, #0f1115) 24%, transparent);',
+            '  z-index: 2;',
             '}',
-            '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.55); }',
+            '.ces-tick[data-on="1"] { background: rgba(255, 255, 255, 0.62); }',
             '.ces-knob {',
             '  position: absolute; top: 50%; left: 0; width: ' + (KNOB_SIZE - 4) + 'px; height: ' + (KNOB_SIZE - 4) + 'px;',
             '  margin: ' + -(KNOB_RADIUS - 2) + 'px 0 0 ' + -(KNOB_RADIUS - 2) + 'px;',
@@ -4490,20 +4587,18 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06);',
             '  will-change: transform;',
             '  pointer-events: none;',
-            '}',
-            '.ces-inline[data-energy="1"] .ces-track {',
-            '  box-shadow: 0 0 calc(var(--ces-energy, 0) * 16px) rgba(168, 85, 247, 0.5);',
+            '  z-index: 3;',
             '}',
             '.ces-inline[data-energy="0"] .ces-star,',
             '.ces-inline[data-energy="0"] .ces-energy__sweep { animation-play-state: paused; }',
             '.ces-energy {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
-            '  pointer-events: none; opacity: var(--ces-energy, 0); transition: opacity 0.2s ease;',
+            '  position: absolute; inset: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; opacity: 0; will-change: transform, opacity;',
             '  background: linear-gradient(90deg, #3b1178 0%, #6d28d9 30%, #9333ea 62%, #c084fc 100%);',
             '}',
             '.ces-stars {',
-            '  position: absolute; top: 0; bottom: 0; left: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
-            '  pointer-events: none; transition: opacity 0.2s ease;',
+            '  position: absolute; inset: 0; border-radius: ' + KNOB_RADIUS + 'px; corner-shape: round !important; overflow: hidden;',
+            '  pointer-events: none; will-change: transform, opacity;',
             '}',
             '.ces-star {',
             '  position: absolute; left: 0; right: 0; height: 3px; margin-top: -1.5px; pointer-events: none;',
@@ -4512,7 +4607,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             '.ces-star__dot {',
             '  position: absolute; left: 100%; top: 0; width: 3px; height: 3px; margin-left: -1.5px;',
             '  border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, 0.85);',
-            '  opacity: var(--ces-b, 1); transform: scale(var(--ces-b, 1));',
+            '  will-change: opacity, transform;',
             '}',
             '@keyframes ces-star-sweep {',
             '  0%   { transform: translate3d(0, 0, 0); opacity: 0; }',
@@ -4710,6 +4805,14 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           inline.className = 'ces-inline';
           wrap.appendChild(inline);
 
+          const trackShell = doc.createElement('div');
+          trackShell.className = 'ces-track-shell';
+          inline.appendChild(trackShell);
+
+          const trackGlow = doc.createElement('div');
+          trackGlow.className = 'ces-track-glow';
+          trackShell.appendChild(trackGlow);
+
           const track = doc.createElement('div');
           track.className = 'ces-track';
           track.setAttribute('role', 'slider');
@@ -4717,7 +4820,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           track.setAttribute('aria-label', '推理等级');
           track.setAttribute('aria-valuemin', '0');
           track.setAttribute('aria-valuemax', String(efforts.length - 1));
-          inline.appendChild(track);
+          trackShell.appendChild(track);
 
           const fill = doc.createElement('div');
           fill.className = 'ces-fill';
@@ -4751,10 +4854,23 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           }
           track.appendChild(starsLayer);
 
-          const tickEls = efforts.map((_, i) => {
+          /* Cache each star's Animation reference once instead of calling getAnimations()
+             on every rAF frame \u2014 that DOM call, repeated across 22 elements whenever the
+             playback rate ticks (which can happen on nearly every frame during a drag), was
+             the dominant cause of the drag stutter. */
+          const starAnimRefs = new Array(starEls.length).fill(null);
+          const resolveStarAnim = (s) => {
+            if (starAnimRefs[s]) return starAnimRefs[s];
+            const el = starEls[s];
+            if (typeof el.getAnimations !== 'function') return null;
+            const anims = el.getAnimations();
+            if (anims && anims.length) starAnimRefs[s] = anims[0];
+            return starAnimRefs[s];
+          };
+
+          const tickEls = efforts.map(() => {
             const t = doc.createElement('span');
             t.className = 'ces-tick';
-            t.style.left = knobOffsetOf(pctFromIndex(i, efforts.length));
             track.appendChild(t);
             return t;
           });
@@ -4767,45 +4883,76 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           const starSpan = 1 - starAnchor;
 
           let lastRate = -1;
+          let lastPaintedIdx = -1;
+          let lastStarBucket = -1;
+          let cachedTrackW = 0;
+
+          const layoutTicks = (trackW) => {
+            const usable = Math.max(1, trackW - KNOB_SIZE);
+            for (let i = 0; i < tickEls.length; i += 1) {
+              const tp = pctFromIndex(i, efforts.length);
+              const tx = KNOB_RADIUS + tp * usable;
+              tickEls[i].style.transform = 'translate3d(' + tx.toFixed(2) + 'px, 0, 0)';
+            }
+          };
+
+          const measureTrackW = () => {
+            const w = track.getBoundingClientRect().width || track.clientWidth || 0;
+            if (w > KNOB_SIZE + 8 && Math.abs(w - cachedTrackW) > 0.25) {
+              cachedTrackW = w;
+              layoutTicks(w);
+            }
+            return cachedTrackW || 240;
+          };
+
           const paint = (pct, shownIdx) => {
             idx = clamp(shownIdx, 0, efforts.length - 1);
             const p = clamp01(pct);
             const energy = energyFor(p);
-            const trackW = track.clientWidth || 260;
+            const trackW = cachedTrackW > KNOB_SIZE + 8 ? cachedTrackW : measureTrackW();
             const usable = Math.max(1, trackW - KNOB_SIZE);
             const cx = KNOB_RADIUS + p * usable;
-            const fillW = Math.min(trackW, cx + KNOB_RADIUS);
+            /* Pure GPU translate3d shift inside overflow:hidden .ces-track: zero clip-path, zero width, zero gradient repaint. */
+            const shiftX = Math.min(0, cx + KNOB_RADIUS - trackW);
+            const shiftTf = 'translate3d(' + shiftX.toFixed(2) + 'px, 0, 0)';
+
             inline.setAttribute('data-energy', energy > 0 ? '1' : '0');
-            inline.style.setProperty('--ces-energy', String(energy));
-            fill.style.width = fillW.toFixed(1) + 'px';
-            fill.style.background = fillBackgroundFor(p);
-            energyLayer.style.width = fillW.toFixed(1) + 'px';
-            starsLayer.style.width = fillW.toFixed(1) + 'px';
+            trackGlow.style.opacity = energy.toFixed(3);
+            fill.style.transform = shiftTf;
+            energyLayer.style.transform = shiftTf;
+            energyLayer.style.opacity = energy.toFixed(3);
+            starsLayer.style.transform = shiftTf;
             starsLayer.style.opacity = starLayerOpacityFor(p).toFixed(3);
-            knob.style.transform = 'translate3d(' + cx.toFixed(1) + 'px, 0, 0)';
-            valEl.textContent = efforts[idx].name;
-            valEl.style.color = valueColorFor(p, efforts[idx]);
-            track.setAttribute('aria-valuenow', String(idx));
-            track.setAttribute('aria-valuetext', efforts[idx].name);
-            tickEls.forEach((t, i) => t.setAttribute('data-on', i <= idx ? '1' : '0'));
+            knob.style.transform = 'translate3d(' + cx.toFixed(2) + 'px, 0, 0)';
+            if (idx !== lastPaintedIdx) {
+              lastPaintedIdx = idx;
+              valEl.textContent = efforts[idx].name;
+              valEl.style.color = valueColorFor(p, efforts[idx]);
+              track.setAttribute('aria-valuenow', String(idx));
+              track.setAttribute('aria-valuetext', efforts[idx].name);
+              tickEls.forEach((t, i) => t.setAttribute('data-on', i <= idx ? '1' : '0'));
+            }
 
             const starProgress = starSpan > 1e-6 ? clamp01((p - starAnchor) / starSpan) : p;
-            const starGlow = 0.45 + 0.55 * starProgress;
-            const rate = Math.round(speedFor(p) * 10) / 10;
+            const starBucket = Math.round(starProgress * 12);
+            const rate = Math.round(speedFor(p) * 4) / 4;
             const rateChanged = rate !== lastRate;
             if (rateChanged) lastRate = rate;
-            for (let s = 0; s < PARTICLES.length; s += 1) {
-              const threshold = s / PARTICLES.length;
-              const reveal = clamp01((starProgress - threshold) / 0.22);
-              const b = (STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(s, 61)) * starGlow;
-              starDots[s].style.setProperty('--ces-b', b.toFixed(3));
-              starDots[s].style.opacity = reveal.toFixed(3);
-              if (rateChanged) {
-                try {
-                  if (typeof starEls[s].getAnimations === 'function') {
-                    for (const anim of starEls[s].getAnimations()) anim.playbackRate = rate;
+            if (starBucket !== lastStarBucket || rateChanged) {
+              lastStarBucket = starBucket;
+              const starGlow = 0.45 + 0.55 * starProgress;
+              for (let s = 0; s < PARTICLES.length; s += 1) {
+                const threshold = s / PARTICLES.length;
+                const reveal = clamp01((starProgress - threshold) / 0.22);
+                const b = (STARFIELD_MIN + (1 - STARFIELD_MIN) * starHash01(s, 61)) * starGlow;
+                starDots[s].style.opacity = (reveal * b).toFixed(3);
+                starDots[s].style.transform = 'scale(' + b.toFixed(3) + ')';
+                if (rateChanged) {
+                  const anim = resolveStarAnim(s);
+                  if (anim) {
+                    try { anim.playbackRate = rate; } catch (_) {}
                   }
-                } catch (_) {}
+                }
               }
             }
           };
@@ -4835,6 +4982,7 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           };
 
           let pendingEffortId = lastCommittedId;
+          const cachedTriggerEffort = doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
           const flushPending = () => {
             if (pendingEffortId && pendingEffortId !== lastCommittedId) {
               const targetId = pendingEffortId;
@@ -4846,50 +4994,99 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
           const commit = (targetIdx) => {
             const clamped = clamp(Math.round(targetIdx), 0, efforts.length - 1);
             const chosen = efforts[clamped];
-            if (!chosen) return;
+            if (!chosen || chosen.id === pendingEffortId) return;
             /* Decoupled from live menu re-render: store pendingEffortId locally while menu is open
                so dragging/picking never reloads or jerks the model list, then flush on menu close. */
             pendingEffortId = chosen.id;
-            const triggerEffort = doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
-            if (triggerEffort) triggerEffort.textContent = chosen.name;
+            const el =
+              cachedTriggerEffort && cachedTriggerEffort.isConnected
+                ? cachedTriggerEffort
+                : doc.querySelector('[data-composer-card] [class*="_9r0rkG_triggerEffort"]');
+            if (el) el.textContent = chosen.name;
           };
 
-          paint(motion.x, idx);
+          /* Append to DOM BEFORE first measurement & paint so track width is real, never 0/260 fallback. */
+          menu.appendChild(wrap);
+          activeFooter = wrap;
+          activeFooter.__flushPending = flushPending;
 
-          const pctAt = (clientX) => {
-            const r = track.getBoundingClientRect();
+          measureTrackW();
+          paint(motion.x, idx);
+          raf(() => {
+            if (!wrap.isConnected) return;
+            const prevW = cachedTrackW;
+            measureTrackW();
+            if (cachedTrackW !== prevW) paint(motion.x, idx);
+          });
+
+          if (typeof ResizeObserver === 'function') {
+            const ro = new ResizeObserver(() => {
+              if (!wrap.isConnected) {
+                ro.disconnect();
+                return;
+              }
+              const prevW = cachedTrackW;
+              measureTrackW();
+              if (cachedTrackW !== prevW) paint(motion.x, idx);
+            });
+            ro.observe(track);
+            activeFooter.__ro = ro;
+          }
+
+          /* Measure the track geometry once at drag start and reuse it for the whole gesture. */
+          let dragRect = null;
+          let dragRaf = 0;
+          let pendingDragPct = 0;
+          let pendingDragIdx = idx;
+          const pctAt = (clientX, rect) => {
+            const r = rect || track.getBoundingClientRect();
             const usable = Math.max(1, r.width - KNOB_SIZE);
             return clamp01((clientX - (r.left + KNOB_RADIUS)) / usable);
+          };
+
+          const flushDragFrame = () => {
+            dragRaf = 0;
+            if (!dragging) return;
+            motion.x = pendingDragPct;
+            motion.target = pendingDragPct;
+            motion.v = 0;
+            motion.a = 0;
+            paint(pendingDragPct, pendingDragIdx);
           };
 
           track.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (frameId) {
+              cancelRaf(frameId);
+              frameId = 0;
+            }
             dragging = true;
             frozenIdx = null;
             try { track.setPointerCapture(e.pointerId); } catch (_) {}
-            const p = pctAt(e.clientX);
-            const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
-            motion.target = p;
-            if (prefersReducedMotion()) {
-              motion.x = pctFromIndex(nextIdx, efforts.length);
-              paint(motion.x, nextIdx);
-            } else {
-              startFrames();
+            dragRect = track.getBoundingClientRect();
+            if (dragRect.width > KNOB_SIZE + 8) {
+              cachedTrackW = dragRect.width;
+              layoutTicks(cachedTrackW);
             }
+            const p = pctAt(e.clientX, dragRect);
+            const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
+            pendingDragPct = p;
+            pendingDragIdx = nextIdx;
+            motion.x = p;
+            motion.target = p;
+            motion.v = 0;
+            motion.a = 0;
+            paint(p, nextIdx);
             commit(nextIdx, false);
           });
           track.addEventListener('pointermove', (e) => {
             if (!dragging) return;
-            const p = pctAt(e.clientX);
+            const p = pctAt(e.clientX, dragRect);
             const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
-            motion.target = p;
-            if (prefersReducedMotion()) {
-              motion.x = pctFromIndex(nextIdx, efforts.length);
-              paint(motion.x, nextIdx);
-            } else {
-              startFrames();
-            }
+            pendingDragPct = p;
+            pendingDragIdx = nextIdx;
+            if (!dragRaf) dragRaf = raf(flushDragFrame);
             commit(nextIdx, false);
           });
           const endDrag = (e) => {
@@ -4897,9 +5094,15 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             e.preventDefault();
             e.stopPropagation();
             dragging = false;
-            const p = pctAt(e.clientX);
+            if (dragRaf) {
+              cancelRaf(dragRaf);
+              dragRaf = 0;
+            }
+            const p = pctAt(e.clientX, dragRect);
+            dragRect = null;
             const nextIdx = detentTargetIndex(p * (efforts.length - 1), idx, efforts.length);
             frozenIdx = nextIdx;
+            motion.x = p;
             motion.target = pctFromIndex(nextIdx, efforts.length);
             if (prefersReducedMotion()) {
               motion.x = motion.target;
@@ -4929,14 +5132,13 @@ html[data-beautify-agy] [data-composer-card] button[class*="_primary"][data-send
             }
             commit(next, true);
           });
-
-          menu.appendChild(wrap);
-          activeFooter = wrap;
-          activeFooter.__flushPending = flushPending;
         }
 
         function scan() {
           if (activeFooter && !activeFooter.isConnected) {
+            if (activeFooter.__ro) {
+              try { activeFooter.__ro.disconnect(); } catch (_) {}
+            }
             if (typeof activeFooter.__flushPending === 'function') {
               try { activeFooter.__flushPending(); } catch (_) {}
             }
@@ -6242,24 +6444,25 @@ const menuMotion = {
             '  inset: 0;',
             '  pointer-events: none;',
             '  z-index: 2147481990;',
+            '  opacity: 0;',
+            '  transition: opacity 110ms cubic-bezier(0.23, 1, 0.32, 1);',
+            '  will-change: opacity;',
             '}',
-            '@keyframes beauty-sel-pill-in {',
-            '  from { opacity: 0; transform: scale(0.95); }',
-            '  to   { opacity: 1; transform: scale(1); }',
+            '.beauty-sel-glow-layer[data-visible="1"] {',
+            '  opacity: 1;',
             '}',
             '.beauty-sel-pill {',
             '  position: fixed;',
+            '  top: 0;',
+            '  left: 0;',
             '  border-radius: 6px;',
             '  corner-shape: round !important;',
-            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 24%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 36%, transparent);',
-            '  transform-origin: center;',
-            '  animation: beauty-sel-pill-in var(--b-dur-fade, 155ms) cubic-bezier(0.23, 1, 0.32, 1) both;',
-            '  will-change: transform, opacity;',
+            '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 22%, transparent);',
+            '  pointer-events: none;',
+            '  will-change: transform;',
             '}',
             'body[data-ds-dark-theme] .beauty-sel-pill {',
             '  background: color-mix(in srgb, var(--b-accent, #4f8dff) 28%, transparent);',
-            '  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b-accent, #4f8dff) 42%, transparent);',
             '}',
             '.beauty-sel-bar {',
             '  position: fixed;',
@@ -6329,54 +6532,156 @@ const menuMotion = {
 
         let bar = null;
         let glowLayer = null;
+        let glowPills = [];
+        let glowRaf = 0;
         let currentKey = '';
         let checkTimer = 0;
         let copyTimer = 0;
         let isDragging = false;
 
         const clearGlow = () => {
+          if (glowRaf) {
+            cancelAnimationFrame(glowRaf);
+            glowRaf = 0;
+          }
           doc.documentElement.removeAttribute('data-beautify-selection-glow');
           if (glowLayer && glowLayer.parentNode) glowLayer.remove();
           glowLayer = null;
+          glowPills = [];
+        };
+
+        /* Merge fragmented inline client rects (code badges, links, spans) on the same visual
+           line into one clean, uniform-height rounded band so multi-span selections never break
+           into mismatched nested boxes. */
+        const mergeLineRects = (rawRects) => {
+          const valid = [];
+          for (const r of rawRects) {
+            if (!r || r.width < 1.5 || r.height < 6) continue;
+            valid.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+          }
+          if (!valid.length) return [];
+          valid.sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left));
+
+          const lines = [];
+          for (const r of valid) {
+            const rh = r.bottom - r.top;
+            let merged = false;
+            for (let i = lines.length - 1; i >= 0; i -= 1) {
+              const line = lines[i];
+              const overlap = Math.min(line.bottom, r.bottom) - Math.max(line.top, r.top);
+              const minH = Math.min(line.bottom - line.top, rh);
+              if (overlap >= minH * 0.45) {
+                line.left = Math.min(line.left, r.left);
+                line.right = Math.max(line.right, r.right);
+                line.top = Math.min(line.top, r.top);
+                line.bottom = Math.max(line.bottom, r.bottom);
+                merged = true;
+                break;
+              }
+            }
+            if (!merged) lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+          }
+          return lines;
         };
 
         const paintRoundedGlow = (range) => {
-          clearGlow();
-          if (!range) return;
-          const rects = Array.from(range.getClientRects ? range.getClientRects() : []);
-          if (!rects.length || rects.length > 64) return;
-          const layer = doc.createElement('div');
-          layer.className = 'beauty-sel-glow-layer';
-          layer.setAttribute('data-beautify-owned', '');
-          layer.setAttribute('aria-hidden', 'true');
-          let count = 0;
-          for (const r of rects) {
-            if (r.width < 2 || r.height < 6) continue;
-            const pill = doc.createElement('div');
-            pill.className = 'beauty-sel-pill';
-            pill.style.left = Math.round(r.left - 2) + 'px';
-            pill.style.top = Math.round(r.top - 1) + 'px';
-            pill.style.width = Math.round(r.width + 4) + 'px';
-            pill.style.height = Math.round(r.height + 2) + 'px';
-            layer.appendChild(pill);
-            count++;
+          if (!range) {
+            clearGlow();
+            return;
           }
-          if (count > 0) {
-            doc.documentElement.setAttribute('data-beautify-selection-glow', '1');
-            doc.body.appendChild(layer);
-            glowLayer = layer;
+          const raw = Array.from(range.getClientRects ? range.getClientRects() : []);
+          const lines = mergeLineRects(raw);
+          if (!lines.length || lines.length > 64) {
+            clearGlow();
+            return;
+          }
+
+          let isFresh = false;
+          if (!glowLayer || !glowLayer.isConnected) {
+            glowLayer = doc.createElement('div');
+            glowLayer.className = 'beauty-sel-glow-layer';
+            glowLayer.setAttribute('data-beautify-owned', '');
+            glowLayer.setAttribute('aria-hidden', 'true');
+            doc.body.appendChild(glowLayer);
+            glowPills = [];
+            isFresh = true;
+          }
+
+          /* Reuse existing pill DOM nodes in place during drag so selectionchange never
+             destroys/recreates nodes or replays entrance animations (zero flicker). */
+          for (let i = 0; i < lines.length; i += 1) {
+            const r = lines[i];
+            let pill = glowPills[i];
+            if (!pill) {
+              pill = doc.createElement('div');
+              pill.className = 'beauty-sel-pill';
+              glowLayer.appendChild(pill);
+              glowPills.push(pill);
+            }
+            const x = Math.round(r.left - 3);
+            const y = Math.round(r.top - 1);
+            const w = Math.max(4, Math.round(r.right - r.left + 6));
+            const h = Math.max(12, Math.round(r.bottom - r.top + 2));
+            pill.style.display = '';
+            pill.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
+            pill.style.width = w + 'px';
+            pill.style.height = h + 'px';
+          }
+          for (let i = lines.length; i < glowPills.length; i += 1) {
+            glowPills[i].style.display = 'none';
+          }
+
+          doc.documentElement.setAttribute('data-beautify-selection-glow', '1');
+          if (isFresh) {
+            if (prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off') {
+              glowLayer.setAttribute('data-visible', '1');
+            } else {
+              requestAnimationFrame(() => {
+                if (glowLayer && glowLayer.isConnected) glowLayer.setAttribute('data-visible', '1');
+              });
+            }
           }
         };
 
-        const hideBar = () => {
+        const scheduleGlowPaint = () => {
+          if (glowRaf) return;
+          glowRaf = requestAnimationFrame(() => {
+            glowRaf = 0;
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+              clearGlow();
+              return;
+            }
+            const anchorEl =
+              sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode && sel.anchorNode.parentElement;
+            if (
+              anchorEl &&
+              anchorEl.closest &&
+              !anchorEl.closest('[data-beautify-owned], .beauty-sel-bar, [data-composer-card]') &&
+              anchorEl.closest('[data-chat-flow], [data-conversation-scroll], [data-textpreview-content], [data-code-preview]')
+            ) {
+              try {
+                paintRoundedGlow(sel.getRangeAt(0));
+              } catch (_) {}
+            } else {
+              clearGlow();
+            }
+          });
+        };
+
+        const hideBarOnly = () => {
           if (copyTimer) {
             clearTimeout(copyTimer);
             copyTimer = 0;
           }
-          clearGlow();
           if (bar && bar.parentNode) bar.remove();
           bar = null;
           currentKey = '';
+        };
+
+        const hideBar = () => {
+          hideBarOnly();
+          clearGlow();
         };
 
         const insertIntoComposer = (text) => {
@@ -6574,7 +6879,6 @@ const menuMotion = {
           if (inChat && !anchorEl.closest('[data-composer-card]')) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
-            paintRoundedGlow(range);
             showBar('chat:' + text, rect, [
               {
                 label: '引用',
@@ -6609,6 +6913,7 @@ const menuMotion = {
                 },
               },
             ]);
+            paintRoundedGlow(range);
             return;
           }
 
@@ -6616,7 +6921,6 @@ const menuMotion = {
           if (sidebarFile) {
             const rect = range.getBoundingClientRect();
             if (rect.width === 0 && rect.height === 0) return;
-            paintRoundedGlow(range);
             showBar('file:' + sidebarFile + ':' + text, rect, [
               {
                 label: '引用',
@@ -6649,6 +6953,7 @@ const menuMotion = {
                 },
               },
             ]);
+            paintRoundedGlow(range);
             return;
           }
 
@@ -6701,22 +7006,40 @@ const menuMotion = {
               }
               return;
             }
-            const anchorEl =
-              sel.anchorNode && sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode && sel.anchorNode.parentElement;
-            if (
-              anchorEl &&
-              anchorEl.closest &&
-              !anchorEl.closest('[data-beautify-owned], .beauty-sel-bar, [data-composer-card]') &&
-              anchorEl.closest('[data-chat-flow], [data-conversation-scroll], [data-textpreview-content], [data-code-preview]')
-            ) {
-              try {
-                paintRoundedGlow(sel.getRangeAt(0));
-              } catch (_) {}
-            }
+            scheduleGlowPaint();
           },
           true,
         );
-        env.on(doc, 'scroll', hideBar, true);
+        /* On scroll, the toolbar always closes (repositioning a floating menu while the
+           page moves underneath it is distracting), but the rounded selection highlight
+           should keep tracking the real text instead of being hidden, or left stuck at its
+           pre-scroll position until something else corrects it later. Recomputing the glow
+           from the live Range on an rAF-throttled scroll handler keeps it correctly anchored
+           while the container scrolls. */
+        let scrollGlowRaf = 0;
+        const onScroll = () => {
+          hideBarOnly();
+          const sel = window.getSelection();
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+            clearGlow();
+            return;
+          }
+          if (scrollGlowRaf) return;
+          scrollGlowRaf = requestAnimationFrame(() => {
+            scrollGlowRaf = 0;
+            const sel2 = window.getSelection();
+            if (!sel2 || sel2.isCollapsed || sel2.rangeCount === 0) {
+              clearGlow();
+              return;
+            }
+            try {
+              paintRoundedGlow(sel2.getRangeAt(0));
+            } catch (_) {
+              clearGlow();
+            }
+          });
+        };
+        env.on(doc, 'scroll', onScroll, true);
         env.on(
           doc,
           'keydown',
@@ -6728,6 +7051,7 @@ const menuMotion = {
 
         env.dispose(() => {
           if (checkTimer) clearTimeout(checkTimer);
+          if (scrollGlowRaf) cancelAnimationFrame(scrollGlowRaf);
           hideBar();
         });
       },
@@ -6745,6 +7069,7 @@ const menuMotion = {
         env.dispose(() => {
           root.removeAttribute('data-beautify-perf');
           root.removeAttribute('data-beauty-switching');
+          root.style.removeProperty('--beauty-rb-lock-w');
           window.__dshBeautifySwitching = false;
         });
 
@@ -6769,17 +7094,34 @@ const menuMotion = {
             '  contain-intrinsic-size: auto 20px;',
             '}',
             /* Keep smooth drawer animation on sidebar/rightbar open & close with --ease-drawer,
-               while pausing expensive backdrop-filter blur during the transition to prevent jank. */
+               while locking closing rightbar inner width (zero code/text reflow!) and shedding
+               expensive blur/shadows during the transition so closing is even smoother than native. */
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] {',
-            '  transition: grid-template-columns var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '  transition: grid-template-columns var(--b-dur-drawer, 210ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_handle"] {',
-            '  transition: left var(--b-dur-drawer, 220ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '  transition: left var(--b-dur-drawer, 210ms) cubic-bezier(0.32, 0.72, 0, 1) !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_centerCol"],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_rightbarCol"],',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [class*="mP3x-q_sidebarCol"] {',
+            '  contain: layout style !important;',
+            '  overflow: hidden !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating][data-rightbar-collapsed] [class*="mP3x-q_rightbarCol"] > * {',
+            '  min-width: var(--beauty-rb-lock-w, 420px) !important;',
+            '  contain: layout style paint !important;',
+            '  pointer-events: none !important;',
+            '  opacity: 0 !important;',
+            '  transition: opacity 110ms cubic-bezier(0.23, 1, 0.32, 1) !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-composer-card],',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] [data-beauty-surface="1"] {',
             '  -webkit-backdrop-filter: none !important;',
             '  backdrop-filter: none !important;',
+            '}',
+            'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-animating] .beauty-prism-glint-layer {',
+            '  display: none !important;',
             '}',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer] [class*="mP3x-q_sidebarCol"],',
             'html[data-beautify-perf="1"] [class*="mP3x-q_frame"][data-sidebar-drawer][data-sidebar-collapsed] [class*="mP3x-q_sidebarCol"] {',
@@ -6808,7 +7150,7 @@ const menuMotion = {
         let lastRightCollapsed = null;
         let lastLeftCollapsed = null;
 
-        const markSwitching = (ms = 180) => {
+        const markSwitching = (ms = 220) => {
           root.setAttribute('data-beauty-switching', '1');
           window.__dshBeautifySwitching = true;
           if (switchTimer) clearTimeout(switchTimer);
@@ -6816,6 +7158,7 @@ const menuMotion = {
             switchTimer = 0;
             root.removeAttribute('data-beauty-switching');
             window.__dshBeautifySwitching = false;
+            try { window.dispatchEvent(new Event('dsh-beautify-switch-end')); } catch (_) {}
           }, ms);
         };
 
@@ -6839,7 +7182,7 @@ const menuMotion = {
 
         const getDrawerDur = () => {
           const raw = getComputedStyle(root).getPropertyValue('--b-dur-drawer');
-          return Math.max(120, Math.round(parseFloat(raw) || 245));
+          return Math.max(120, Math.round(parseFloat(raw) || 210));
         };
 
         const mo = new MutationObserver((records) => {
@@ -6857,18 +7200,14 @@ const menuMotion = {
               const collapsed = target.hasAttribute('data-rightbar-collapsed');
               if (lastRightCollapsed !== null && collapsed !== lastRightCollapsed) {
                 const dur = getDrawerDur();
-                markSwitching(dur);
-                if (!collapsed) {
-                  const rightCol = target.querySelector('[class*="mP3x-q_rightbarCol"]');
-                  requestAnimationFrame(() => animatePane(rightCol, 18, dur));
-                } else {
-                  const centerCol = target.querySelector('[class*="mP3x-q_centerCol"]');
-                  if (centerCol && typeof centerCol.animate === 'function' && !prefersReducedMotion() && configApi.get('motion', 'balanced') !== 'off') {
-                    centerCol.animate(
-                      [{ opacity: 0.92 }, { opacity: 1 }],
-                      { duration: Math.round(dur * 0.7), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-                    );
-                  }
+                const rightCol = target.querySelector('[class*="mP3x-q_rightbarCol"]');
+                if (collapsed && rightCol) {
+                  const lockW = Math.round(rightCol.getBoundingClientRect().width);
+                  if (lockW > 120) root.style.setProperty('--beauty-rb-lock-w', lockW + 'px');
+                }
+                markSwitching(dur + 40);
+                if (!collapsed && rightCol) {
+                  requestAnimationFrame(() => animatePane(rightCol, 16, dur));
                 }
               }
               lastRightCollapsed = collapsed;
@@ -6876,7 +7215,7 @@ const menuMotion = {
               const collapsed = target.hasAttribute('data-sidebar-collapsed');
               if (lastLeftCollapsed !== null && collapsed !== lastLeftCollapsed && !target.hasAttribute('data-sidebar-drawer')) {
                 const dur = getDrawerDur();
-                markSwitching(dur);
+                markSwitching(dur + 40);
                 if (!collapsed) {
                   const leftCol = target.querySelector('[class*="mP3x-q_sidebarCol"]');
                   requestAnimationFrame(() => animatePane(leftCol, -16, dur));
@@ -7117,11 +7456,22 @@ const menuMotion = {
           pair.bottom.setAttribute('data-on', bottom ? '1' : '0');
         };
 
+        let deferredScrollFade = false;
         const ro = typeof ResizeObserver === 'function'
           ? new ResizeObserver((entries) => {
+              if (window.__dshBeautifySwitching) {
+                deferredScrollFade = true;
+                return;
+              }
               for (const entry of entries) update(entry.target);
             })
           : null;
+        env.on(window, 'dsh-beautify-switch-end', () => {
+          if (deferredScrollFade && activeScroller && activeScroller.isConnected) {
+            deferredScrollFade = false;
+            update(activeScroller);
+          }
+        });
 
         const scan = () => {
           if (activeScroller && activeScroller.isConnected && bound.has(activeScroller)) return;
@@ -8311,6 +8661,13 @@ const menuMotion = {
 
         let observedTabsWrap = null;
         let ro = null;
+        let deferredTabInk = false;
+        env.on(window, 'dsh-beautify-switch-end', () => {
+          if (deferredTabInk && observedTabsWrap && observedTabsWrap.isConnected) {
+            deferredTabInk = false;
+            syncTabInk(observedTabsWrap, true);
+          }
+        });
 
         const syncTabInk = (tabsWrap, immediate) => {
           if (!tabsWrap || !tabsWrap.isConnected) return;
@@ -8328,7 +8685,13 @@ const menuMotion = {
             if (ro) ro.disconnect();
             observedTabsWrap = tabsWrap;
             if (typeof ResizeObserver === 'function') {
-              ro = new ResizeObserver(() => syncTabInk(tabsWrap, true));
+              ro = new ResizeObserver(() => {
+                if (window.__dshBeautifySwitching) {
+                  deferredTabInk = true;
+                  return;
+                }
+                syncTabInk(tabsWrap, true);
+              });
               ro.observe(tabsWrap);
             }
           }
@@ -9858,6 +10221,10 @@ const menuMotion = {
 
           closeDrop();
           const drop = doc.createElement('div');
+          /* Bumped on every renderDir() call so a stale batched-rendering loop (left over
+             from a directory the user already navigated away from) recognises it has been
+             superseded and stops appending rows into the new listing. */
+          let batchGen = 0;
           drop.className = 'beauty-fnav-drop';
           drop.setAttribute('data-beautify-owned', '');
           doc.body.appendChild(drop);
@@ -9913,7 +10280,15 @@ const menuMotion = {
               return;
             }
 
-            allItems.forEach((it) => {
+            /* A large non-workspace folder (a full Desktop, say) can have hundreds of
+               entries; building every row synchronously in one forEach blocks the main
+               thread for the whole listing, which is exactly the lag reported when opening
+               this popup outside the project folder. Render in small batches across
+               animation frames instead, and bail out if a newer renderDir() call (a
+               different directory, or the dropdown closing) has superseded this one. */
+            const myGen = ++batchGen;
+            const BATCH_SIZE = 120;
+            const buildRow = (it) => {
               const row = doc.createElement('button');
               row.type = 'button';
               row.className = 'beauty-fnav-drop-item';
@@ -9938,11 +10313,65 @@ const menuMotion = {
                   renderDir(it.path);
                 }
               });
-              list.appendChild(row);
-            });
+              return row;
+            };
+            const appendBatch = (startIdx) => {
+              if (!drop.isConnected || myGen !== batchGen) return;
+              const end = Math.min(allItems.length, startIdx + BATCH_SIZE);
+              const frag = doc.createDocumentFragment();
+              for (let i = startIdx; i < end; i += 1) frag.appendChild(buildRow(allItems[i]));
+              list.appendChild(frag);
+              if (end < allItems.length) requestAnimationFrame(() => appendBatch(end));
+            };
+            appendBatch(0);
           };
 
           renderDir(dirPath);
+        };
+
+        /* Clicking the collapsed "…" crumb opens a small popover listing the ancestor
+           segments that got folded out of the breadcrumb bar, each still clickable through
+           the normal directory browser. */
+        const openHiddenCrumbsDropdown = (anchorEl, hidden, state) => {
+          closeDrop();
+          const drop = doc.createElement('div');
+          drop.className = 'beauty-fnav-drop';
+          drop.setAttribute('data-beautify-owned', '');
+          doc.body.appendChild(drop);
+          activeDrop = drop;
+
+          const ar = anchorEl.getBoundingClientRect();
+          drop.style.top = Math.round(ar.bottom + 6) + 'px';
+          drop.style.left = Math.round(clamp(ar.left, 12, Math.max(12, window.innerWidth - 292))) + 'px';
+
+          const head = doc.createElement('div');
+          head.className = 'beauty-fnav-drop-head';
+          const title = doc.createElement('span');
+          title.className = 'beauty-fnav-drop-title';
+          title.textContent = '路径';
+          head.appendChild(title);
+          drop.appendChild(head);
+
+          const list = doc.createElement('div');
+          list.className = 'beauty-fnav-drop-list';
+          drop.appendChild(list);
+
+          hidden.forEach((c) => {
+            const row = doc.createElement('button');
+            row.type = 'button';
+            row.className = 'beauty-fnav-drop-item';
+            row.appendChild(iconNode(c.label, true));
+            const name = doc.createElement('span');
+            name.className = 'beauty-fnav-drop-name';
+            name.textContent = c.label;
+            row.appendChild(name);
+            row.addEventListener('click', (e) => {
+              e.stopPropagation();
+              closeDrop();
+              openDirDropdown(anchorEl, c.dir, state);
+            });
+            list.appendChild(row);
+          });
         };
 
         const resolvePaths = (rawPath, cwd) => {
@@ -9990,31 +10419,15 @@ const menuMotion = {
           const parentDir = fullPath.includes('/') ? fullPath.slice(0, fullPath.lastIndexOf('/')) : cwd;
 
           hostState.crumbs.textContent = '';
+
+          const crumbDescs = [];
           if (inWorkspace || cwd) {
             const rootLabel = (cwd && cwd.split('/').pop()) || '工作区';
-            const rootBtn = doc.createElement('button');
-            rootBtn.type = 'button';
-            rootBtn.className = 'beauty-fnav-crumb';
-            rootBtn.appendChild(iconNode(rootLabel, true));
-            const rootTxt = doc.createElement('span');
-            rootTxt.textContent = rootLabel;
-            rootBtn.appendChild(rootTxt);
-            rootBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              openDirDropdown(rootBtn, cwd || parentDir, hostState);
-            });
-            hostState.crumbs.appendChild(rootBtn);
+            crumbDescs.push({ label: rootLabel, dir: cwd || parentDir, isRoot: true, isDir: true });
           }
 
           let acc = inWorkspace ? cwd : (fullPath.startsWith('/') ? '' : '');
           parts.forEach((seg, idx) => {
-            if (hostState.crumbs.childNodes.length > 0) {
-              const sep = doc.createElement('span');
-              sep.className = 'beauty-fnav-sep';
-              sep.textContent = '›';
-              hostState.crumbs.appendChild(sep);
-            }
-
             const isLast = idx === parts.length - 1;
             if (!inWorkspace && idx === 0 && fullPath.startsWith('/')) {
               acc = '/' + seg;
@@ -10022,17 +10435,60 @@ const menuMotion = {
               acc = acc ? acc + '/' + seg : seg;
             }
             const segDir = isLast ? parentDir : (/^[A-Za-z]:$/.test(acc) ? acc + '/' : acc);
+            crumbDescs.push({ label: seg, dir: segDir, isLast, isDir: !isLast });
+          });
+
+          /* Keep the bar compact instead of relying on horizontal scroll to reveal a long
+             path: show the root (when there is one) plus the last few segments, and fold any
+             skipped ancestors into a single clickable "…" rather than letting every segment
+             fight for space (or run off-screen) once the path gets deep \u2014 whether that depth
+             comes from being outside the workspace or just a nested project folder. */
+          const headCount = (inWorkspace || cwd) ? 1 : 0;
+          const MAX_TAIL = (inWorkspace || cwd) ? 3 : 2;
+          let visible = crumbDescs;
+          let hidden = [];
+          if (crumbDescs.length > headCount + MAX_TAIL + 1) {
+            const head = crumbDescs.slice(0, headCount);
+            const tail = crumbDescs.slice(crumbDescs.length - MAX_TAIL);
+            hidden = crumbDescs.slice(headCount, crumbDescs.length - MAX_TAIL);
+            visible = hidden.length ? head.concat([{ isEllipsis: true }], tail) : crumbDescs;
+          }
+
+          visible.forEach((desc) => {
+            if (hostState.crumbs.childNodes.length > 0) {
+              const sep = doc.createElement('span');
+              sep.className = 'beauty-fnav-sep';
+              sep.textContent = '›';
+              hostState.crumbs.appendChild(sep);
+            }
+
+            if (desc.isEllipsis) {
+              const ellBtn = doc.createElement('button');
+              ellBtn.type = 'button';
+              ellBtn.className = 'beauty-fnav-crumb';
+              const ellTxt = doc.createElement('span');
+              ellTxt.textContent = '…';
+              ellBtn.appendChild(ellTxt);
+              ellBtn.title = hidden.map((h) => h.label).join(' / ');
+              ellBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openHiddenCrumbsDropdown(ellBtn, hidden, hostState);
+              });
+              hostState.crumbs.appendChild(ellBtn);
+              return;
+            }
+
             const btn = doc.createElement('button');
             btn.type = 'button';
             btn.className = 'beauty-fnav-crumb';
-            if (isLast) btn.setAttribute('data-current', '1');
-            btn.appendChild(iconNode(seg, !isLast));
+            if (desc.isLast) btn.setAttribute('data-current', '1');
+            btn.appendChild(iconNode(desc.label, desc.isDir));
             const txt = doc.createElement('span');
-            txt.textContent = seg;
+            txt.textContent = desc.label;
             btn.appendChild(txt);
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              openDirDropdown(btn, segDir, hostState);
+              openDirDropdown(btn, desc.dir, hostState);
             });
             hostState.crumbs.appendChild(btn);
           });
@@ -10133,7 +10589,7 @@ const menuMotion = {
             '  transform: scale(0.985);',
             '}',
             'html[data-beautify-sidebar-compact="1"] [data-beauty-sb-glide-host="1"] {',
-            '  position: relative;',
+            '  position: relative !important;',
             '}',
             'html[data-beautify-sidebar-compact="1"] [data-beauty-sb-glide-host="1"] [class*="wnFoaW_sessionRow"][class*="wnFoaW_selected"] {',
             '  background-color: transparent !important;',
@@ -10223,13 +10679,29 @@ const menuMotion = {
         let lastSelected = null;
         let rafId = 0;
 
+        const findScrollHost = (sel, fallback) => {
+          let cur = sel ? sel.parentElement : null;
+          while (cur && cur !== doc.body) {
+            const cs = window.getComputedStyle(cur);
+            const oy = cs && cs.overflowY;
+            if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && cur.scrollHeight > cur.clientHeight + 2) {
+              return cur;
+            }
+            if (cur === fallback) break;
+            cur = cur.parentElement;
+          }
+          return fallback;
+        };
+
         const syncGlide = (immediate) => {
           const list = doc.querySelector('[class*="GAkraW_list"]');
           if (!list || !list.isConnected) return;
-          if (glideHost !== list) {
+          const sel = list.querySelector('[class*="wnFoaW_sessionRow"][class*="wnFoaW_selected"]');
+          const targetHost = sel ? findScrollHost(sel, list) : (glideHost && glideHost.isConnected ? glideHost : list);
+          if (glideHost !== targetHost) {
             if (glideHost) glideHost.removeAttribute('data-beauty-sb-glide-host');
             if (glidePill && glidePill.parentNode) glidePill.remove();
-            glideHost = list;
+            glideHost = targetHost;
             glideHost.setAttribute('data-beauty-sb-glide-host', '1');
             glidePill = doc.createElement('div');
             glidePill.className = 'beauty-sb-glide';
@@ -10238,19 +10710,19 @@ const menuMotion = {
             glideHost.prepend(glidePill);
             lastSelected = null;
           }
-          const sel = list.querySelector('[class*="wnFoaW_sessionRow"][class*="wnFoaW_selected"]');
           if (!sel) {
             glidePill.style.opacity = '0';
             lastSelected = null;
             return;
           }
-          const lr = list.getBoundingClientRect();
+          const lr = glideHost.getBoundingClientRect();
           const sr = sel.getBoundingClientRect();
           if (!sr.height || !sr.width) return;
-          const x = Math.round(sr.left - lr.left + list.scrollLeft);
-          const y = Math.round(sr.top - lr.top + list.scrollTop);
+          const x = Math.round(sr.left - lr.left + glideHost.scrollLeft - glideHost.clientLeft);
+          const y = Math.round(sr.top - lr.top + glideHost.scrollTop - glideHost.clientTop);
           const reduced = prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off';
-          const snap = immediate || reduced || !lastSelected;
+          const sameRow = lastSelected === sel;
+          const snap = immediate || reduced || !lastSelected || sameRow;
           if (snap) glidePill.setAttribute('data-ready', '0');
           else glidePill.setAttribute('data-ready', '1');
           glidePill.style.width = Math.round(sr.width) + 'px';

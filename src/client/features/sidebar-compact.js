@@ -25,7 +25,7 @@
             '  transform: scale(0.985);',
             '}',
             'html[data-beautify-sidebar-compact="1"] [data-beauty-sb-glide-host="1"] {',
-            '  position: relative;',
+            '  position: relative !important;',
             '}',
             'html[data-beautify-sidebar-compact="1"] [data-beauty-sb-glide-host="1"] [class*="wnFoaW_sessionRow"][class*="wnFoaW_selected"] {',
             '  background-color: transparent !important;',
@@ -115,13 +115,29 @@
         let lastSelected = null;
         let rafId = 0;
 
+        const findScrollHost = (sel, fallback) => {
+          let cur = sel ? sel.parentElement : null;
+          while (cur && cur !== doc.body) {
+            const cs = window.getComputedStyle(cur);
+            const oy = cs && cs.overflowY;
+            if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && cur.scrollHeight > cur.clientHeight + 2) {
+              return cur;
+            }
+            if (cur === fallback) break;
+            cur = cur.parentElement;
+          }
+          return fallback;
+        };
+
         const syncGlide = (immediate) => {
           const list = doc.querySelector('[class*="GAkraW_list"]');
           if (!list || !list.isConnected) return;
-          if (glideHost !== list) {
+          const sel = list.querySelector('[class*="wnFoaW_sessionRow"][class*="wnFoaW_selected"]');
+          const targetHost = sel ? findScrollHost(sel, list) : (glideHost && glideHost.isConnected ? glideHost : list);
+          if (glideHost !== targetHost) {
             if (glideHost) glideHost.removeAttribute('data-beauty-sb-glide-host');
             if (glidePill && glidePill.parentNode) glidePill.remove();
-            glideHost = list;
+            glideHost = targetHost;
             glideHost.setAttribute('data-beauty-sb-glide-host', '1');
             glidePill = doc.createElement('div');
             glidePill.className = 'beauty-sb-glide';
@@ -130,19 +146,19 @@
             glideHost.prepend(glidePill);
             lastSelected = null;
           }
-          const sel = list.querySelector('[class*="wnFoaW_sessionRow"][class*="wnFoaW_selected"]');
           if (!sel) {
             glidePill.style.opacity = '0';
             lastSelected = null;
             return;
           }
-          const lr = list.getBoundingClientRect();
+          const lr = glideHost.getBoundingClientRect();
           const sr = sel.getBoundingClientRect();
           if (!sr.height || !sr.width) return;
-          const x = Math.round(sr.left - lr.left + list.scrollLeft);
-          const y = Math.round(sr.top - lr.top + list.scrollTop);
+          const x = Math.round(sr.left - lr.left + glideHost.scrollLeft - glideHost.clientLeft);
+          const y = Math.round(sr.top - lr.top + glideHost.scrollTop - glideHost.clientTop);
           const reduced = prefersReducedMotion() || configApi.get('motion', 'balanced') === 'off';
-          const snap = immediate || reduced || !lastSelected;
+          const sameRow = lastSelected === sel;
+          const snap = immediate || reduced || !lastSelected || sameRow;
           if (snap) glidePill.setAttribute('data-ready', '0');
           else glidePill.setAttribute('data-ready', '1');
           glidePill.style.width = Math.round(sr.width) + 'px';
